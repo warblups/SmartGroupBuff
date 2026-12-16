@@ -1,0 +1,662 @@
+-- SmartGroupBuff - Interface
+-- Small floating window: one row per group member (class-coloured name) with
+-- one clickable icon per buff the player can give them.
+--
+-- Combat rule: the window contains secure buttons, so while in combat it can
+-- not be shown, hidden, moved, resized or re-laid out, and click actions can
+-- not change. Only colours/texts are refreshed in combat; layout, show and
+-- hide requests are applied as soon as combat ends.
+--
+-- Popup: the window opens by itself when a member/buff pair newly needs
+-- action (missing, or under the refresh threshold) and closes once
+-- everything is buffed, unless it was opened by hand (/sgb).
+
+local _, ns = ...
+local Val = ns.Val
+local GM, BS, SM, AM = ns.GroupManager, ns.BuffScanner, ns.SpellManager, ns.ActionManager
+
+local UI = {}
+ns.Interface = UI
+
+local PAD, GAP, NAME_W = 8, 3, 86
+local HEADER_H, FOOTER_H, ROW_MIN_H = 32, 34, 22
+local MIN_W, MAX_W = 190, 560
+local INF = math.huge
+
+local frame
+local rowNames = {}  -- fontstrings, one per displayed row
+local iconPool = {}  -- secure icon buttons (created out of combat only)
+local active = {}    -- icon buttons in use, in display order
+local pendingLayout, pendingShow, pendingHide = false, false, false
+local manualOpen = false
+local lastNeeds = {}
+local anyNeeds = false
+local ticker
+local cursorKey     -- "next player": member key the search starts from
+local nextMember, nextBuff
+
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+
+local function FormatTime(s)
+    if not s or s == INF then return "" end
+    if s >= 3600 then return string.format("%dh", math.floor(s / 3600)) end
+    if s >= 600 then return string.format("%dm", math.floor(s / 60)) end
+    if s >= 60 then return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60)) end
+    return string.format("%ds", math.max(0, math.floor(s)))
+end
+
+local function ClassColor(classFile)
+    classFile = Val(classFile)
+    local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    if c then return c.r, c.g, c.b end
+    return 1, 1, 1
+end
+
+local function MemberName(m) return Val(m.name) or m.unit end
+
+local function MakeFont(parent, size, template)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+    if size and STANDARD_TEXT_FONT then fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE") end
+    return fs
+end
+
+local function RankText(r)
+    return (type(r) == "string" and r ~= "") and (" (" .. r .. ")") or ""
+end
+
+-- Members shown: the roster when grouped (or solo if enabled).
+function UI.VisibleMembers()
+    if GM.inGroup or (ns.db and ns.db.showSolo) then return GM.members end
+    return {}
+end
+
+---------------------------------------------------------------------------
+-- Tooltip
+---------------------------------------------------------------------------
+
+local STATE_TEXT = {
+    present = { "Actif", 0.3, 1, 0.3 },
+    expiring = { "À renouveler", 1, 0.85, 0.1 },
+    missing = { "Manquant", 1, 0.3, 0.3 },
+    unknown = { "Inconnu (auras masquées)", 0.6, 0.6, 0.6 },
+}
+local MEMBER_TEXT = { dead = "Mort", offline = "Déconnecté", gone = "Absent" }
+
+local function ShowTooltip(btn)
+    local m, b = btn.sgbMember, btn.sgbBuff
+    if not (m and b and GameTooltip) then return end
+    local k = b.known or {}
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    GameTooltip:SetText(AM.SpellLabel(b), 1, 1, 1)
+    GameTooltip:AddLine(MemberName(m), ClassColor(m.classFile))
+    local st, rem = BS.GetState(m, b)
+    local s = STATE_TEXT[st] or STATE_TEXT.unknown
+    local time = (rem and rem ~= INF) and (" - " .. FormatTime(rem)) or ""
+    GameTooltip:AddLine(s[1] .. time, s[2], s[3], s[4])
+    local _, roles = BS.BuffRoles(m)
+    if roles[b] == "alt" and btn ~= frame.nextBtn then
+        local mineActive = BS.MyActiveInFamily(m, b)
+        if mineActive then
+            GameTooltip:AddLine("Option : remplacera votre " .. AM.SpellLabel(mineActive), 0.7, 0.7, 1, true)
+        else
+            GameTooltip:AddLine("Option, non comptée (un autre choix est prioritaire pour ce joueur)", 0.7, 0.7, 1, true)
+        end
+    end
+    local ms = BS.MemberStatus(m)
+    if MEMBER_TEXT[ms] then GameTooltip:AddLine(MEMBER_TEXT[ms], 0.6, 0.6, 0.6) end
+    if not BS.InRange(m) then GameTooltip:AddLine("Hors de portée", 1, 0.3, 0.3) end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Clic gauche : " .. AM.SpellLabel(b) .. RankText(k.singleRank), 0.8, 0.8, 0.8)
+    if k.groupName then
+        GameTooltip:AddLine("Clic droit : " .. k.groupName .. RankText(k.groupRank) .. " (groupe)", 0.8, 0.8, 0.8)
+    end
+    if InCombat() then GameTooltip:AddLine("En combat : mise à jour après le combat", 1, 0.5, 0) end
+    GameTooltip:Show()
+end
+
+local function HideTooltip()
+    if GameTooltip then GameTooltip:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- Icon buttons
+---------------------------------------------------------------------------
+
+local function CreateIcon()
+    local b = CreateFrame("Button", "SmartGroupBuffIcon" .. (#iconPool + 1), frame, "SecureActionButtonTemplate")
+    b.border = b:CreateTexture(nil, "BACKGROUND")
+    b.border:SetPoint("TOPLEFT", -2, 2)
+    b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.time = MakeFont(b, 9)
+    b.time:SetPoint("BOTTOM", b, "BOTTOM", 0, 1)
+    b.mark = MakeFont(b, 13)
+    b.mark:SetPoint("CENTER")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+    AM.SetupButton(b)
+    b:SetScript("OnEnter", ShowTooltip)
+    b:SetScript("OnLeave", HideTooltip)
+    iconPool[#iconPool + 1] = b
+    return b
+end
+
+-- Colours/texts only: allowed in combat.
+-- role "alt": option of an exclusive family (grey unless present).
+local function PaintIcon(btn, m, b, inRange, status, role)
+    btn.icon:SetTexture(b.icon)
+    local st, rem = BS.GetState(m, b)
+    if role == "alt" then
+        if st == "expiring" then st = "present" end -- not ours to refresh
+        if st ~= "present" then
+            btn.icon:SetDesaturated(true)
+            btn.icon:SetAlpha(0.45)
+            btn.icon:SetVertexColor(1, 1, 1)
+            btn.border:SetColorTexture(0, 0, 0, 0.5)
+            btn.time:SetText("")
+            btn.mark:SetText("")
+            return
+        end
+    end
+    btn.icon:SetDesaturated(st == "unknown" or status ~= "ok")
+    btn.icon:SetAlpha(st == "present" and 0.55 or 1)
+    if inRange then btn.icon:SetVertexColor(1, 1, 1) else btn.icon:SetVertexColor(1, 0.35, 0.35) end
+    btn.mark:SetText(st == "unknown" and "?" or "")
+    if st == "present" then
+        btn.border:SetColorTexture(0, 0, 0, 0.6)
+        btn.time:SetText(FormatTime(rem))
+        btn.time:SetTextColor(0.4, 1, 0.4)
+    elseif st == "expiring" then
+        btn.border:SetColorTexture(1, 0.8, 0, 1)
+        btn.time:SetText(FormatTime(rem))
+        btn.time:SetTextColor(1, 0.85, 0.1)
+    elseif st == "missing" then
+        btn.border:SetColorTexture(0.9, 0.1, 0.1, 1)
+        btn.time:SetText("")
+    else
+        btn.border:SetColorTexture(0.3, 0.3, 0.3, 0.8)
+        btn.time:SetText("")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Refresh (combat-safe) and layout (out of combat)
+---------------------------------------------------------------------------
+
+function UI.Refresh()
+    if not frame or not frame:IsShown() then return end
+    local memberInfo = {}
+    local function Info(m)
+        local i = memberInfo[m]
+        if not i then
+            local _, roles = BS.BuffRoles(m)
+            i = { status = BS.MemberStatus(m), inRange = BS.InRange(m), roles = roles }
+            memberInfo[m] = i
+        end
+        return i
+    end
+    for _, btn in ipairs(active) do
+        local m, b = btn.sgbMember, btn.sgbBuff
+        if m and b then
+            local i = Info(m)
+            PaintIcon(btn, m, b, i.inRange, i.status, i.roles[b])
+        end
+    end
+    for _, fs in ipairs(rowNames) do
+        if fs:IsShown() and fs.member then
+            local i = Info(fs.member)
+            local dim = i.status ~= "ok" or not i.inRange
+            fs:SetAlpha(dim and 0.45 or 1)
+        end
+    end
+
+    local done, total = BS.Progress(UI.VisibleMembers())
+    frame.progress:SetText(string.format("%d/%d", done, total) .. (InCombat() and " |cffff8000(combat)|r" or ""))
+    frame.bar:SetMinMaxValues(0, math.max(total, 1))
+    frame.bar:SetValue(total == 0 and 1 or done)
+
+    local nb = frame.nextBtn
+    if nb.sgbMember and nb.sgbBuff then
+        local i = Info(nb.sgbMember)
+        PaintIcon(nb, nb.sgbMember, nb.sgbBuff, i.inRange, i.status)
+    end
+end
+
+function UI.UpdateNext()
+    if not frame then return end
+    if InCombat() then pendingLayout = true; return end
+    local members = UI.VisibleMembers()
+    nextMember, nextBuff = BS.FindNext(members, cursorKey)
+    local nb = frame.nextBtn
+    AM.Configure(nb, nextMember, nextBuff)
+    if nextMember then
+        nb.icon:SetTexture(nextBuff.icon)
+        nb:SetAlpha(1)
+        frame.nextText:SetText(AM.SpellLabel(nextBuff) .. " -> " .. MemberName(nextMember))
+        frame.nextText:SetTextColor(ClassColor(nextMember.classFile))
+    else
+        nb.icon:SetTexture(nil)
+        nb.border:SetColorTexture(0, 0, 0, 0.4)
+        nb.time:SetText("")
+        nb.mark:SetText("")
+        nb:SetAlpha(0.4)
+        frame.nextText:SetText("Rien à faire")
+        frame.nextText:SetTextColor(0.6, 0.6, 0.6)
+    end
+end
+
+function UI.SkipPlayer()
+    if InCombat() then ns.Out("Impossible en combat."); return end
+    local members = UI.VisibleMembers()
+    if not nextMember or #members == 0 then return end
+    for i, m in ipairs(members) do
+        if m.key == nextMember.key then
+            cursorKey = members[i % #members + 1].key
+            break
+        end
+    end
+    UI.UpdateNext()
+    UI.Refresh()
+end
+
+function UI.Layout()
+    if not frame then return end
+    if InCombat() then pendingLayout = true; UI.Refresh(); return end
+    pendingLayout = false
+
+    -- Rows to display.
+    local rows, maxN = {}, 1
+    local hidePresent = ns.db.hidePresent
+    for _, m in ipairs(UI.VisibleMembers()) do
+        local buffs = {}
+        local list, roles = BS.BuffRoles(m)
+        for _, b in ipairs(list) do
+            -- "Missing only" mode: hide present buffs and the alternatives.
+            if not (hidePresent and (roles[b] ~= "main" or BS.GetState(m, b) == "present")) then
+                buffs[#buffs + 1] = b
+            end
+        end
+        if #buffs > 0 or not hidePresent then
+            rows[#rows + 1] = { m = m, buffs = buffs }
+            if #buffs > maxN then maxN = #buffs end
+        end
+    end
+
+    -- Icon size follows the window width (the user resizes horizontally).
+    local width = frame:GetWidth()
+    local size = math.floor((width - NAME_W - PAD * 2 - (maxN - 1) * GAP) / maxN)
+    size = math.max(16, math.min(32, size))
+    local rowH = math.max(ROW_MIN_H, size + 4)
+
+    for _, btn in ipairs(active) do
+        AM.Configure(btn, nil, nil)
+        btn:Hide()
+    end
+    for k in pairs(active) do active[k] = nil end
+
+    local used = 0
+    for i, row in ipairs(rows) do
+        local y = -(HEADER_H + (i - 1) * rowH)
+        local fs = rowNames[i]
+        if not fs then
+            fs = MakeFont(frame, nil, "GameFontHighlightSmall")
+            fs:SetJustifyH("LEFT")
+            fs:SetWordWrap(false)
+            rowNames[i] = fs
+        end
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", frame, "TOPLEFT", PAD, y - rowH / 2)
+        fs:SetWidth(NAME_W - 4)
+        fs:SetText(MemberName(row.m))
+        fs:SetTextColor(ClassColor(row.m.classFile))
+        fs.member = row.m
+        fs:Show()
+        for j, b in ipairs(row.buffs) do
+            used = used + 1
+            local btn = iconPool[used] or CreateIcon()
+            btn:ClearAllPoints()
+            btn:SetSize(size, size)
+            btn:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + NAME_W + (j - 1) * (size + GAP), y - (rowH - size) / 2)
+            AM.Configure(btn, row.m, b)
+            btn:Show()
+            active[#active + 1] = btn
+        end
+    end
+    for i = #rows + 1, #rowNames do
+        rowNames[i]:Hide()
+        rowNames[i].member = nil
+    end
+
+    if #rows == 0 then
+        frame.empty:SetText(#SM.known == 0 and "Aucun buff de groupe connu." or "Tous les buffs sont en place.")
+        frame.empty:Show()
+    else
+        frame.empty:Hide()
+    end
+
+    frame:SetHeight(HEADER_H + math.max(1, #rows) * rowH + FOOTER_H)
+    UI.UpdateNext()
+    UI.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Show / hide / popup
+---------------------------------------------------------------------------
+
+function UI.Show(manual)
+    if manual then manualOpen = true end
+    if not frame then UI.Create() end
+    if not frame then pendingShow = true; return end
+    if InCombat() then pendingShow, pendingHide = true, false; return end
+    frame:Show()
+    UI.Layout()
+end
+
+function UI.Hide()
+    manualOpen = false
+    if not frame then return end
+    if InCombat() then pendingHide, pendingShow = true, false; return end
+    frame:Hide()
+end
+
+function ns.ToggleWindow()
+    if frame and frame:IsShown() then UI.Hide() else UI.Show(true) end
+end
+
+-- Sound / on-screen message when something new needs a buff.
+local lastNotify = 0
+function UI.Notify()
+    if GetTime() - lastNotify < 30 then return end -- no spam when several buffs expire together
+    lastNotify = GetTime()
+    if ns.db.notifySound and type(PlaySound) == "function" then
+        local kit = SOUNDKIT and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or 8959
+        pcall(PlaySound, kit, "Master")
+    end
+    if ns.db.notifyScreen and UIErrorsFrame and UIErrorsFrame.AddMessage then
+        UIErrorsFrame:AddMessage("SmartGroupBuff : buffs à appliquer", 1, 0.82, 0)
+    end
+end
+
+-- Decide whether the window must pop up or can close.
+function UI.Evaluate()
+    local needs, new = {}, false
+    anyNeeds = false
+    for _, m in ipairs(UI.VisibleMembers()) do
+        if BS.MemberStatus(m) == "ok" then
+            for _, b in ipairs(BS.BuffsFor(m)) do
+                if BS.NeedsAction(BS.GetState(m, b)) then
+                    local k = m.key .. ":" .. b.key
+                    needs[k] = true
+                    anyNeeds = true
+                    if not lastNeeds[k] then new = true end
+                end
+            end
+        end
+    end
+    lastNeeds = needs
+    if new then
+        if ns.db.autoPopup then UI.Show(false) end
+        UI.Notify()
+    end
+    if not anyNeeds and ns.db.autoHide and not manualOpen and frame and frame:IsShown() then
+        -- Leave the completed state visible for a moment.
+        ns.Debounce("Interface.AutoHide", 2, function()
+            if not anyNeeds and not manualOpen then UI.Hide() end
+        end)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Window creation
+---------------------------------------------------------------------------
+
+local function SavePosition()
+    local p, _, rp, x, y = frame:GetPoint(1)
+    if p then ns.db.point = { p, rp, x, y } end
+end
+
+local function RestorePosition()
+    frame:ClearAllPoints()
+    local pt = ns.db.point
+    if pt then
+        frame:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4])
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
+    end
+    frame:SetWidth(math.max(MIN_W, math.min(MAX_W, ns.db.width or ns.DEFAULT_WIDTH)))
+end
+
+function UI.ResetPosition()
+    if not frame then return end
+    if InCombat() then ns.Out("Impossible en combat."); return end
+    RestorePosition()
+    UI.Layout()
+end
+
+local function SmallButton(parent, text, w)
+    local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
+    if not ok or not b then b = CreateFrame("Button", nil, parent) end
+    b:SetSize(w, 18)
+    b:SetText(text)
+    local fs = b:GetFontString()
+    if fs and STANDARD_TEXT_FONT then fs:SetFont(STANDARD_TEXT_FONT, 10, "") end
+    return b
+end
+
+function UI.Create()
+    if frame then return end
+    if InCombat() then return end -- secure children: create out of combat only
+
+    frame = CreateFrame("Frame", "SmartGroupBuffFrame", UIParent, "BackdropTemplate")
+    frame:Hide()
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(MIN_W, 40, MAX_W, 2000)
+    elseif frame.SetMinResize then
+        frame:SetMinResize(MIN_W, 40)
+        frame:SetMaxResize(MAX_W, 2000)
+    end
+    frame:SetHeight(HEADER_H + ROW_MIN_H + FOOTER_H)
+    if frame.SetBackdrop then
+        frame:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        frame:SetBackdropColor(0.05, 0.05, 0.08, 0.85)
+        frame:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
+    end
+    RestorePosition()
+
+    -- Move (out of combat only).
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self)
+        if not InCombat() and not ns.db.locked then self:StartMoving() end
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SavePosition()
+    end)
+
+    -- Header.
+    frame.title = MakeFont(frame, nil, "GameFontNormalSmall")
+    frame.title:SetPoint("TOPLEFT", PAD, -7)
+    frame.title:SetText("Buffs")
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(16, 16)
+    close:SetPoint("TOPRIGHT", -5, -5)
+    close:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
+    close:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    close:SetScript("OnClick", function() UI.Hide() end)
+
+    local gear = CreateFrame("Button", nil, frame)
+    gear:SetSize(16, 16)
+    gear:SetPoint("TOPRIGHT", close, "TOPLEFT", -2, 0)
+    gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+    gear:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    gear:SetScript("OnClick", function() if ns.Options then ns.Options.Toggle() end end)
+    gear:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Options")
+        GameTooltip:Show()
+    end)
+    gear:SetScript("OnLeave", HideTooltip)
+
+    frame.filter = SmallButton(frame, "", 62)
+    frame.filter:SetPoint("TOPRIGHT", gear, "TOPLEFT", -4, 1)
+    frame.filter:SetScript("OnClick", function()
+        ns.db.hidePresent = not ns.db.hidePresent
+        UI.UpdateFilterText()
+        UI.Layout()
+    end)
+
+    frame.progress = MakeFont(frame, nil, "GameFontHighlightSmall")
+    frame.progress:SetPoint("RIGHT", frame.filter, "LEFT", -6, 0)
+
+    frame.bar = CreateFrame("StatusBar", nil, frame)
+    frame.bar:SetPoint("TOPLEFT", PAD, -22)
+    frame.bar:SetPoint("TOPRIGHT", -PAD, -22)
+    frame.bar:SetHeight(4)
+    frame.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    frame.bar:SetStatusBarColor(0.2, 0.8, 0.3)
+    local barBg = frame.bar:CreateTexture(nil, "BACKGROUND")
+    barBg:SetAllPoints()
+    barBg:SetColorTexture(0, 0, 0, 0.5)
+
+    frame.empty = MakeFont(frame, nil, "GameFontDisableSmall")
+    frame.empty:SetPoint("TOP", frame, "TOP", 0, -(HEADER_H + 4))
+
+    -- Footer: "next missing buff" (secure) and "next player".
+    local nb = CreateFrame("Button", "SmartGroupBuffNextButton", frame, "SecureActionButtonTemplate")
+    nb:SetSize(24, 24)
+    nb:SetPoint("BOTTOMLEFT", PAD, 6)
+    nb.border = nb:CreateTexture(nil, "BACKGROUND")
+    nb.border:SetPoint("TOPLEFT", -2, 2)
+    nb.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    nb.icon = nb:CreateTexture(nil, "ARTWORK")
+    nb.icon:SetAllPoints()
+    nb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    nb.time = MakeFont(nb, 9)
+    nb.time:SetPoint("BOTTOM", 0, 1)
+    nb.mark = MakeFont(nb, 13)
+    nb.mark:SetPoint("CENTER")
+    local hl = nb:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+    AM.SetupButton(nb)
+    nb:SetScript("OnEnter", ShowTooltip)
+    nb:SetScript("OnLeave", HideTooltip)
+    frame.nextBtn = nb
+
+    frame.skip = SmallButton(frame, "Joueur suivant", 92)
+    frame.skip:SetPoint("BOTTOMRIGHT", -PAD - 10, 9)
+    frame.skip:SetScript("OnClick", UI.SkipPlayer)
+
+    frame.nextText = MakeFont(frame, nil, "GameFontHighlightSmall")
+    frame.nextText:SetPoint("LEFT", nb, "RIGHT", 6, 0)
+    frame.nextText:SetPoint("RIGHT", frame.skip, "LEFT", -4, 0)
+    frame.nextText:SetJustifyH("LEFT")
+    frame.nextText:SetWordWrap(false)
+
+    -- Horizontal resize grip; icon size follows the width.
+    local grip = CreateFrame("Button", nil, frame)
+    frame.grip = grip
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function()
+        if not InCombat() and not ns.db.locked then frame:StartSizing("RIGHT") end
+    end)
+    grip:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        ns.db.width = frame:GetWidth()
+        SavePosition()
+        UI.Layout()
+    end)
+    local lastW = frame:GetWidth()
+    frame:SetScript("OnSizeChanged", function(self, w)
+        if math.abs((w or 0) - lastW) >= 1 then
+            lastW = w
+            ns.Debounce("Interface.Resize", 0.05, UI.Layout)
+        end
+    end)
+
+    -- Countdown texts: refreshed every second while visible (cached data only).
+    frame:SetScript("OnShow", function()
+        if not ticker and C_Timer and type(C_Timer.NewTicker) == "function" then
+            ticker = C_Timer.NewTicker(1, UI.Refresh)
+        end
+    end)
+    frame:SetScript("OnHide", function()
+        if ticker then ticker:Cancel(); ticker = nil end
+        HideTooltip()
+    end)
+
+    UI.UpdateFilterText()
+    UI.ApplySettings()
+end
+
+-- Scale and lock (scale changes are protected in combat: applied after).
+function UI.ApplySettings()
+    if not frame then return end
+    UI.UpdateFilterText()
+    frame.grip:SetShown(not ns.db.locked)
+    if InCombat() then pendingLayout = true; return end
+    local scale = ns.db.scale or 1
+    if math.abs(frame:GetScale() - scale) > 0.001 then frame:SetScale(scale) end
+end
+
+function UI.UpdateFilterText()
+    if frame then frame.filter:SetText(ns.db.hidePresent and "Manquants" or "Tous") end
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+
+ns.On("LOGIN", function() UI.Create() end)
+
+ns.On("BUFF_STATES_CHANGED", function()
+    if not frame then UI.Create() end
+    if frame then
+        UI.UpdateFilterText()
+        if frame:IsShown() then UI.Layout() end
+    end
+    UI.Evaluate()
+end)
+
+ns.RegisterEvent("PLAYER_REGEN_DISABLED", function() UI.Refresh() end)
+
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    if not frame then UI.Create() end
+    if not frame then return end
+    if pendingShow then
+        pendingShow = false
+        frame:Show()
+        pendingLayout = true
+    elseif pendingHide then
+        pendingHide = false
+        frame:Hide()
+    end
+    UI.ApplySettings()
+    if pendingLayout and frame:IsShown() then UI.Layout() end
+    pendingLayout = false
+end)

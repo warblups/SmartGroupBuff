@@ -1,0 +1,99 @@
+# SmartGroupBuff
+
+Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et permet d'appliquer les buffs manquants **en un clic**.
+
+Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
+
+> **Version 0.3.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+
+## Fonctionnalités
+
+- **Une ligne par membre du groupe** (groupe ou raid), nom à la couleur de sa classe, une icône par buff que **vous** savez lancer et qui sert à **sa** classe.
+- **État de chaque buff en un coup d'œil** : manquant (bordure rouge), à renouveler (bordure jaune + temps restant), actif (icône pâle + temps restant), joueur hors de portée (teinte rouge).
+- **Clic gauche** : version individuelle du sort sur le joueur. **Clic droit** : version de groupe (Don du fauve, Prière de robustesse, Illumination des arcanes, bénédictions supérieures…).
+- **Reconnaît tous les rangs** d'un même sort, et les buffs posés par d'autres joueurs.
+- **Bouton « prochain buff »** qui enchaîne les buffs manquants (en priorité sur les joueurs à portée), **bouton « Joueur suivant »**, **barre de progression** du groupe.
+- **Ouverture automatique** quand un buff manque ou passe sous un seuil réglable (5 min par défaut), **fermeture automatique** quand tout est fait.
+- **Panneau d'options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou rang fixe), ordre de priorité, notifications, taille et verrouillage de la fenêtre.
+- **Bénédictions de paladin gérées intelligemment** : toutes s'affichent, une seule compte par joueur, les autres sont des options en un clic.
+- **Léger** : aucune boucle permanente, tout est déclenché par les événements du jeu.
+
+## Classes et buffs pris en charge
+
+Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *(option)* sont situationnels : désactivés par défaut, ils s'activent dans les options.
+
+| Classe | Buffs |
+|---|---|
+| Druide | Marque du fauve / Don du fauve, Epines |
+| Prêtre | Robustesse, Esprit divin, Protection contre l'Ombre (+ versions de groupe), Gardien de peur *(option)* |
+| Mage | Intelligence / Illumination des arcanes, Amplification et Atténuation de la magie *(option)* |
+| Paladin | Bénédictions de puissance, de sagesse, des rois (+ supérieures), de lumière, du sanctuaire, de salut *(option)* |
+| Guerrier | Cri de guerre (touche votre groupe, sans cible) |
+| Démoniste | Respiration interminable *(option)* |
+| Chaman | Respiration aquatique, Marche sur l'eau *(option)* |
+
+## Installation
+
+1. Téléchargez la dernière version dans la page [Releases](../../releases) (fichier `SmartGroupBuff-x.y.z.zip`).
+   *À défaut : bouton vert **Code > Download ZIP** de cette page.*
+2. Copiez le dossier **`SmartGroupBuff`** (celui qui contient `SmartGroupBuff.toc`) dans :
+   ```
+   World of Warcraft\_forever_\Interface\AddOns\
+   ```
+   Vous devez obtenir `...\AddOns\SmartGroupBuff\SmartGroupBuff.toc`, **pas** `...\AddOns\SmartGroupBuff-main\SmartGroupBuff\...`.
+3. **Redémarrez complètement le jeu** (un `/reload` ne suffit pas pour un nouvel addon) et vérifiez que SmartGroupBuff est coché dans la liste des addons.
+
+Compatibilité : client **WoW Forever 1.60.1** (`## Interface: 16001`). L'addon n'est pas prévu pour les autres versions de WoW.
+
+## Démarrage rapide
+
+1. Rejoignez un groupe : la fenêtre apparaît dès qu'un buff manque.
+2. Cliquez sur les icônes à bordure rouge (ou sur le bouton en bas de la fenêtre pour enchaîner).
+3. Ouvrez les options avec l'icône d'engrenage pour adapter les buffs et les classes à votre groupe.
+
+Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `/sgb` | Affiche ou masque la fenêtre |
+| `/sgb config` | Ouvre les options |
+| `/sgb seuil 5` | La fenêtre réapparaît quand un buff passe sous 5 minutes |
+| `/sgb manquants` | Affiche seulement les buffs à appliquer / tous les buffs |
+| `/sgb popup` | Active / désactive l'ouverture automatique |
+| `/sgb autohide` | Active / désactive la fermeture automatique |
+| `/sgb solo` | Suit aussi vos propres buffs quand vous n'êtes pas groupé |
+| `/sgb lock` | Verrouille / déverrouille la position de la fenêtre |
+| `/sgb buff [clé]` | Liste vos buffs, ou active/désactive un buff (ex. `/sgb buff THORNS`) |
+| `/sgb reset` | Replace la fenêtre au centre de l'écran |
+| `/sgb help` | Liste toutes les commandes |
+
+## Sécurité et limites
+
+- **Aucun sort n'est lancé sans votre clic.** L'addon utilise uniquement les boutons sécurisés prévus par le jeu : pas d'automatisation, pas de contournement des restrictions de combat.
+- **En combat**, le jeu interdit de modifier ces boutons : la fenêtre continue d'afficher les états et les temps, mais son contenu (nouveaux membres, ouverture, fermeture, taille) se met à jour à la fin du combat.
+- **À confirmer en jeu** (retours bienvenus) : la règle « une seule bénédiction par paladin sur une cible » sur Forever, le lancement d'un **rang fixe** (en cas de souci, laissez le rang sur *Max*), le comportement en donjon et en raid.
+- L'addon contient encore un module de diagnostic **silencieux** (lecture seule) qui enregistre des informations techniques sur le client dans ses SavedVariables. Il ne lance rien et sera retiré dans une prochaine version.
+
+## Signaler un problème
+
+Ouvrez une [issue](../../issues) en précisant votre classe, la situation (groupe, raid, combat…) et, en cas d'erreur Lua, le message complet (activez l'affichage des erreurs avec `/console scriptErrors 1`).
+
+## Pour les développeurs
+
+Code Lua modulaire, sans dépendance :
+
+| Fichier | Rôle |
+|---|---|
+| `Core.lua` | Initialisation, événements, commandes, helpers pour les valeurs « secrètes » du client |
+| `GroupManager.lua` | Suivi des membres du groupe / raid |
+| `Database.lua` | Définition des buffs (ID de chaque rang, variantes de groupe, classes cibles) |
+| `SpellManager.lua` | Sorts connus et rangs disponibles |
+| `BuffScanner.lua` | Lecture des auras, états des buffs, seuil de renouvellement |
+| `ActionManager.lua` | Boutons sécurisés, vérifications avant clic, résultat des sorts |
+| `Interface.lua` | Fenêtre principale |
+| `Config.lua` | Réglages (SavedVariables `SmartGroupBuffDB`) et panneau d'options |
+| `Diagnostics.lua` | Diagnostic temporaire du client (lecture seule) |
+
+Les particularités de l'API de WoW Forever (moteur moderne, valeurs secrètes, rangs de sorts…) sont documentées dans [CLAUDE.md](CLAUDE.md).

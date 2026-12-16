@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: SmartGroupBuff
+## Notes: Buffs du groupe et application en un clic
+## Version: 0.3.0
+## SavedVariablesPerCharacter: SmartGroupBuffDiag, SmartGroupBuffDB
+
+Core.lua
+Database.lua
+Config.lua
+GroupManager.lua
+SpellManager.lua
+BuffScanner.lua
+ActionManager.lua
+Interface.lua
+Diagnostics.lua

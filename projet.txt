@@ -1,0 +1,140 @@
+# Projet : Addon WoW Forever – SmartGroupBuff
+
+## Objectif
+
+Développer un addon Lua pour WoW Forever permettant de visualiser les buffs des membres de son groupe et d'appliquer facilement les buffs manquants grâce à une interface interactive.
+
+Le développement doit être réalisé proprement, de manière modulaire et évolutive, en utilisant exclusivement les API réellement disponibles sur le client WoW Forever.
+
+**Ne faire aucune supposition sur la version du client, l'API Lua ou la compatibilité avec les versions classiques de WoW.**
+
+## 1. Phase préalable : analyse de l'environnement
+
+Avant de développer :
+
+- Identifier précisément la version du client WoW Forever.
+- Identifier la version de l'interface et de l'API Lua.
+- Vérifier les fonctions disponibles pour détecter les buffs des membres du groupe.
+- Vérifier les mécanismes de ciblage et de lancement des sorts.
+- Vérifier les restrictions applicables aux addons.
+- Identifier les éventuelles particularités propres à WoW Forever.
+
+Ne commencer l'implémentation qu'après cette analyse.
+
+## 2. Interface principale
+
+Créer une fenêtre flottante, déplaçable et redimensionnable.
+
+Afficher dynamiquement les membres du groupe avec :
+
+- Nom du joueur.
+- Classe et couleur de classe.
+- Icône du buff à appliquer.
+- État du buff : présent, absent ou non applicable.
+- Durée restante lorsque disponible.
+
+L'affichage doit être compact et lisible.
+
+## 3. Détection intelligente des buffs
+
+Analyser les buffs actifs de chaque membre du groupe.
+
+Fonctionnalités :
+
+- Détection des buffs déjà actifs.
+- Identification des buffs manquants.
+- Reconnaissance des différents rangs d'un même sort.
+- Gestion des buffs de groupe et individuels.
+- Association des buffs aux classes concernées.
+- Actualisation dynamique lorsque le groupe change ou qu'un buff expire.
+
+Ne pas afficher les buffs non applicables à un personnage.
+
+## 4. Application des buffs
+
+Chaque buff manquant doit être représenté par un bouton interactif.
+
+Lors d'un clic :
+
+1. Vérifier que le joueur est toujours dans le groupe.
+2. Vérifier que le buff est toujours nécessaire.
+3. Sélectionner le joueur comme cible si nécessaire.
+4. Déclencher le sort via un mécanisme autorisé par le client.
+5. Afficher le résultat de l'action.
+
+Prévoir également :
+- Un bouton pour traiter le prochain buff manquant.
+- Un bouton pour passer au joueur suivant.
+- Un indicateur de progression du groupe.
+
+IMPORTANT :
+
+Respecter les restrictions de sécurité de l'API WoW. Aucun lancement autonome de sorts, aucune automatisation interdite et aucune tentative de contournement du système de combat. Chaque lancement doit être déclenché par une intervention explicite du joueur.
+
+## 5. Configuration
+
+Prévoir une interface de configuration :
+
+- Activation/désactivation des buffs surveillés.
+- Association des buffs aux classes.
+- Sélection des rangs.
+- Ordre de priorité.
+- Affichage des buffs présents ou uniquement manquants.
+- Notifications.
+- Taille et position de la fenêtre.
+
+Sauvegarder les paramètres avec SavedVariables.
+
+## 6. Architecture technique
+
+Organiser le projet en modules Lua indépendants :
+
+- Core.lua : initialisation et événements.
+- GroupManager.lua : gestion des membres du groupe.
+- BuffScanner.lua : détection des buffs.
+- SpellManager.lua : gestion des sorts.
+- ActionManager.lua : gestion des clics et actions sécurisées.
+- Interface.lua : affichage principal.
+- Config.lua : paramètres.
+- Database.lua : configuration des buffs et correspondances.
+
+## 7. Interface utilisateur
+
+Créer une interface moderne, compacte et intuitive.
+
+Prévoir :
+- Icônes des sorts.
+- Couleurs de classe.
+- Indicateurs visuels.
+- Survol avec informations détaillées.
+- Actualisation sans rechargement de l'interface.
+- Possibilité de masquer les buffs déjà présents.
+
+## 8. Qualité et maintenabilité
+
+- Code Lua propre et modulaire.
+- Pas de fonctions API inventées.
+- Vérification de la disponibilité des fonctions avant utilisation.
+- Gestion des erreurs.
+- Éviter les scans inutiles.
+- Optimiser les événements plutôt qu'une boucle permanente.
+- Commenter les parties complexes.
+
+## 9. Méthode de développement
+
+Procéder par étapes :
+
+1. Analyse du client WoW Forever et de son API.
+2. Création d'un addon minimal qui détecte le groupe.
+3. Détection des buffs présents et absents.
+4. Création de l'interface.
+5. Ajout des boutons d'application des buffs.
+6. Ajout du traitement du groupe.
+7. Configuration et sauvegarde.
+8. Tests en conditions réelles.
+
+À chaque étape, fournir un code fonctionnel et testable avant de passer à la suivante.
+
+## Résultat attendu
+
+Un addon personnel, léger et fiable qui permet de visualiser en un coup d'œil les buffs manquants dans son groupe et de les appliquer individuellement avec un minimum de manipulations.
