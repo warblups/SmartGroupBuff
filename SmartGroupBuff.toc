@@ -1,8 +1,11 @@
 ## Interface: 16001
 ## Title: SmartGroupBuff
 ## Notes: Buffs du groupe et application en un clic
-## Version: 0.3.0
-## SavedVariablesPerCharacter: SmartGroupBuffDiag, SmartGroupBuffDB
+## Author: warblups
+## Version: @project-version@
+## X-License: MIT
+## X-Website: https://github.com/warblups/SmartGroupBuff
+## SavedVariablesPerCharacter: SmartGroupBuffDB
 
 Core.lua
 Database.lua
@@ -12,4 +15,3 @@ SpellManager.lua
 BuffScanner.lua
 ActionManager.lua
 Interface.lua
-Diagnostics.lua

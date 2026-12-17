@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.3.0"
+ns.version = "0.4.0"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------
@@ -52,35 +52,22 @@ function ns.SafeCall(fn, ...)
 end
 
 ---------------------------------------------------------------------------
--- Logging: chat output + per-character SavedVariables (readable offline in
--- WTF\Account\<account>\<realm>\<character>\SavedVariables\SmartGroupBuff.lua)
+-- Logging: chat output, plus an optional debug log kept in SavedVariables
+-- (SmartGroupBuffDB.log, only while "/sgb debug" is on), readable offline in
+-- WTF\Account\<account>\<realm>\<character>\SavedVariables\SmartGroupBuff.lua
 ---------------------------------------------------------------------------
 
-local MAX_SESSIONS = 30
-local MAX_LINES_PER_SESSION = 3000
+local MAX_LOG_LINES = 1000
 local CHAT_PREFIX = "|cff33ff99SGB|r "
 
-local session -- current log session
-
-function ns.BeginSession(title)
-    if not ns.ready then return end
-    local db = SmartGroupBuffDiag
-    db.sessions = db.sessions or {}
-    session = { title = title, time = date("%Y-%m-%d %H:%M:%S"), lines = {} }
-    table.insert(db.sessions, session)
-    while #db.sessions > MAX_SESSIONS do table.remove(db.sessions, 1) end
-end
-
--- Log to SavedVariables only.
+-- Log to SavedVariables only (debug mode).
 function ns.Log(msg)
-    if not ns.ready then return end
-    if not session then ns.BeginSession("misc") end
-    local lines = session.lines
-    if #lines < MAX_LINES_PER_SESSION then
-        lines[#lines + 1] = date("%H:%M:%S ") .. msg
-    elseif #lines == MAX_LINES_PER_SESSION then
-        lines[#lines + 1] = "... (log truncated)"
-    end
+    local db = ns.ready and ns.db
+    if not (db and db.debug) then return end
+    db.log = db.log or {}
+    local log = db.log
+    log[#log + 1] = date("%Y-%m-%d %H:%M:%S ") .. msg
+    while #log > MAX_LOG_LINES do table.remove(log, 1) end
 end
 
 -- Log + print to chat.
@@ -199,16 +186,12 @@ end
 
 ns.RegisterEvent("ADDON_LOADED", function(_, loaded)
     if loaded ~= ADDON_NAME then return end
-    SmartGroupBuffDiag = SmartGroupBuffDiag or {}
-    SmartGroupBuffDiag.settings = SmartGroupBuffDiag.settings or { autoProbe = true, traceAuras = true }
-    ns.settings = SmartGroupBuffDiag.settings
     ns.ready = true
     ns.Fire("READY")
 end)
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
     local version, build, _, toc = GetBuildInfo()
-    ns.BeginSession("login")
     ns.Out(string.format("v%s chargé - client %s (build %s, interface %s). /sgb : fenêtre, /sgb help : commandes.",
         ns.version, ns.Str(version), ns.Str(build), ns.Str(toc)))
     ns.Fire("LOGIN")

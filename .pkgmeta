@@ -1,0 +1,7 @@
+# BigWigs packager configuration (https://github.com/BigWigsMods/packager)
+package-as: SmartGroupBuff
+
+ignore:
+  - CLAUDE.md
+  - projet.txt
+  - docs

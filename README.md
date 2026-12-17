@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.3.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.4.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -35,12 +35,12 @@ Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *
 ## Installation
 
 1. Téléchargez la dernière version dans la page [Releases](../../releases) (fichier `SmartGroupBuff-x.y.z.zip`).
-   *À défaut : bouton vert **Code > Download ZIP** de cette page.*
-2. Copiez le dossier **`SmartGroupBuff`** (celui qui contient `SmartGroupBuff.toc`) dans :
+2. Extrayez le dossier **`SmartGroupBuff`** de l'archive dans :
    ```
    World of Warcraft\_forever_\Interface\AddOns\
    ```
-   Vous devez obtenir `...\AddOns\SmartGroupBuff\SmartGroupBuff.toc`, **pas** `...\AddOns\SmartGroupBuff-main\SmartGroupBuff\...`.
+   Vous devez obtenir `...\AddOns\SmartGroupBuff\SmartGroupBuff.toc`.
+   *Si vous utilisez plutôt le bouton **Code > Download ZIP**, renommez le dossier `SmartGroupBuff-main` en `SmartGroupBuff`.*
 3. **Redémarrez complètement le jeu** (un `/reload` ne suffit pas pour un nouvel addon) et vérifiez que SmartGroupBuff est coché dans la liste des addons.
 
 Compatibilité : client **WoW Forever 1.60.1** (`## Interface: 16001`). L'addon n'est pas prévu pour les autres versions de WoW.
@@ -67,6 +67,7 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 | `/sgb lock` | Verrouille / déverrouille la position de la fenêtre |
 | `/sgb buff [clé]` | Liste vos buffs, ou active/désactive un buff (ex. `/sgb buff THORNS`) |
 | `/sgb reset` | Replace la fenêtre au centre de l'écran |
+| `/sgb debug` | Active / désactive un journal de débogage (pour les rapports de bug) |
 | `/sgb help` | Liste toutes les commandes |
 
 ## Sécurité et limites
@@ -74,11 +75,10 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 - **Aucun sort n'est lancé sans votre clic.** L'addon utilise uniquement les boutons sécurisés prévus par le jeu : pas d'automatisation, pas de contournement des restrictions de combat.
 - **En combat**, le jeu interdit de modifier ces boutons : la fenêtre continue d'afficher les états et les temps, mais son contenu (nouveaux membres, ouverture, fermeture, taille) se met à jour à la fin du combat.
 - **À confirmer en jeu** (retours bienvenus) : la règle « une seule bénédiction par paladin sur une cible » sur Forever, le lancement d'un **rang fixe** (en cas de souci, laissez le rang sur *Max*), le comportement en donjon et en raid.
-- L'addon contient encore un module de diagnostic **silencieux** (lecture seule) qui enregistre des informations techniques sur le client dans ses SavedVariables. Il ne lance rien et sera retiré dans une prochaine version.
 
 ## Signaler un problème
 
-Ouvrez une [issue](../../issues) en précisant votre classe, la situation (groupe, raid, combat…) et, en cas d'erreur Lua, le message complet (activez l'affichage des erreurs avec `/console scriptErrors 1`).
+Ouvrez une [issue](../../issues) en précisant votre classe, la situation (groupe, raid, combat…) et, en cas d'erreur Lua, le message complet (activez l'affichage des erreurs avec `/console scriptErrors 1`). Pour un problème difficile à reproduire, activez `/sgb debug`, reproduisez-le, faites `/reload` et joignez le fichier `WTF\Account\<compte>\<royaume>\<personnage>\SavedVariables\SmartGroupBuff.lua`.
 
 ## Pour les développeurs
 
@@ -94,6 +94,13 @@ Code Lua modulaire, sans dépendance :
 | `ActionManager.lua` | Boutons sécurisés, vérifications avant clic, résultat des sorts |
 | `Interface.lua` | Fenêtre principale |
 | `Config.lua` | Réglages (SavedVariables `SmartGroupBuffDB`) et panneau d'options |
-| `Diagnostics.lua` | Diagnostic temporaire du client (lecture seule) |
+
+Les fichiers de l'addon sont à la racine du dépôt : pour développer, liez (jonction / lien symbolique) le dépôt sous le nom `SmartGroupBuff` dans le dossier `AddOns`.
+
+**Publier une version** : poussez un tag `vX.Y.Z`. Le workflow GitHub Actions ([BigWigs Packager](https://github.com/BigWigsMods/packager)) construit l'archive, crée la release GitHub et l'envoie sur CurseForge (secret `CF_API_KEY` + ligne `## X-Curse-Project-ID` dans le `.toc`). Les fichiers exclus de l'archive sont listés dans `.pkgmeta`.
 
 Les particularités de l'API de WoW Forever (moteur moderne, valeurs secrètes, rangs de sorts…) sont documentées dans [CLAUDE.md](CLAUDE.md).
+
+## Licence
+
+[MIT](LICENSE) : libre d'utilisation, de modification et de redistribution.

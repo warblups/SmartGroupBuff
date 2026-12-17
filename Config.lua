@@ -198,6 +198,13 @@ ns.AddCommand("buff", "[clé] - liste vos buffs / active-désactive un buff", fu
     if not any then ns.Out("Aucun buff connu pour ce personnage.") end
 end)
 
+ns.AddCommand("debug", "- journal de débogage dans les SavedVariables (on/off)", function()
+    ns.db.debug = not ns.db.debug
+    if not ns.db.debug then ns.db.log = nil end
+    ns.Out("Journal de débogage : " .. OnOff(ns.db.debug)
+        .. (ns.db.debug and " (écrit au /reload dans WTF\\...\\SavedVariables\\SmartGroupBuff.lua)" or ""))
+end)
+
 ns.AddCommand("reset", "- replace la fenêtre au centre", function()
     ns.db.point = nil
     ns.db.width = DEFAULTS.width
