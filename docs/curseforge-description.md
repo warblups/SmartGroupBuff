@@ -1,7 +1,7 @@
 # Fiche CurseForge (à copier lors de la création du projet)
 
 **Nom :** SmartGroupBuff
-**Résumé (champ "Summary") :** Les buffs de tout le groupe dans une petite fenêtre, appliqués en un clic. Pour WoW Forever.
+**Résumé (champ "Summary", en anglais obligatoire) :** See every party member's missing buffs in one compact window and cast them with a single click (WoW Forever).
 **Catégories suggérées :** Buffs & Debuffs, Unit Frames > Raid Frames (ou Party), Class > Druid / Priest / Mage / Paladin
 **Version de jeu :** WoW Forever 1.60.1
 **Licence :** MIT

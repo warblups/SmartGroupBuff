@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#1f3a5f"/>
+      <stop offset="1" stop-color="#0a1322"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.5" stop-color="#e0a83a"/>
+      <stop offset="1" stop-color="#8a5a14"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b6ff8a"/>
+      <stop offset="1" stop-color="#2fae3c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7dff9b" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#7dff9b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shine" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="0.6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <!-- background -->
+  <rect width="400" height="400" rx="64" fill="url(#bg)"/>
+  <rect x="10" y="10" width="380" height="380" rx="56" fill="none" stroke="url(#gold)" stroke-width="6"/>
+  <circle cx="200" cy="200" r="120" fill="url(#glow)"/>
+
+  <!-- ring -->
+  <circle cx="200" cy="200" r="150" fill="none" stroke="url(#gold)" stroke-width="5" opacity="0.85"/>
+
+  <!-- centre: group + rising buff chevrons -->
+  <g fill="url(#green)" stroke="#0d3b16" stroke-width="4" stroke-linejoin="round" filter="url(#shadow)">
+    <path d="M200 88 l50 42 h-28 l-22 -18 l-22 18 h-28 z"/>
+    <path d="M200 128 l50 42 h-28 l-22 -18 l-22 18 h-28 z"/>
+  </g>
+  <g fill="#0d1a2c" stroke="url(#gold)" stroke-width="5" filter="url(#shadow)">
+    <circle cx="146" cy="222" r="21"/>
+    <path d="M110 288 q36 -50 72 0 z"/>
+    <circle cx="254" cy="222" r="21"/>
+    <path d="M218 288 q36 -50 72 0 z"/>
+    <circle cx="200" cy="210" r="26"/>
+    <path d="M152 296 q48 -66 96 0 z"/>
+  </g>
+
+  <!-- buff medallions (generic glyphs) -->
+  <g stroke="#0a1322" stroke-width="4" filter="url(#shadow)">
+    <circle cx="200" cy="50"  r="29" fill="#ff7d0a"/>
+    <circle cx="306" cy="94"  r="29" fill="#e8e8e8"/>
+    <circle cx="350" cy="200" r="29" fill="#3fc7eb"/>
+    <circle cx="306" cy="306" r="29" fill="#f48cba"/>
+    <circle cx="200" cy="350" r="29" fill="#c69b6d"/>
+    <circle cx="94"  cy="306" r="29" fill="#0070dd"/>
+    <circle cx="50"  cy="200" r="29" fill="#8788ee"/>
+    <circle cx="94"  cy="94"  r="29" fill="#ffd34d"/>
+  </g>
+  <g fill="url(#shine)">
+    <circle cx="200" cy="50"  r="27"/><circle cx="306" cy="94"  r="27"/>
+    <circle cx="350" cy="200" r="27"/><circle cx="306" cy="306" r="27"/>
+    <circle cx="200" cy="350" r="27"/><circle cx="94"  cy="306" r="27"/>
+    <circle cx="50"  cy="200" r="27"/><circle cx="94"  cy="94"  r="27"/>
+  </g>
+
+  <g fill="#ffffff" stroke="#0a1322" stroke-width="3" stroke-linejoin="round">
+    <!-- paw (wild) -->
+    <g transform="translate(200 52)">
+      <ellipse cx="0" cy="6" rx="10" ry="8"/>
+      <circle cx="-12" cy="-4" r="4.5"/><circle cx="-5" cy="-11" r="4.5"/>
+      <circle cx="5" cy="-11" r="4.5"/><circle cx="12" cy="-4" r="4.5"/>
+    </g>
+    <!-- cross (fortitude) -->
+    <path transform="translate(306 94)" fill="#ffd34d"
+          d="M-5 -16 h10 v11 h11 v10 h-11 v11 h-10 v-11 h-11 v-10 h11 z"/>
+    <!-- arcane star (intellect) -->
+    <path transform="translate(350 200)"
+          d="M0 -17 L4 -4 L17 0 L4 4 L0 17 L-4 4 L-17 0 L-4 -4 z"/>
+    <!-- crown (kings) -->
+    <path transform="translate(306 308)" fill="#ffd34d"
+          d="M-16 9 L-16 -7 L-8 1 L0 -12 L8 1 L16 -7 L16 9 z"/>
+    <!-- horn (battle shout) -->
+    <path transform="translate(200 350)"
+          d="M-15 8 Q-6 -14 15 -12 L13 -2 Q0 -3 -8 12 z"/>
+    <!-- drop (water) -->
+    <path transform="translate(94 306)"
+          d="M0 -16 C7 -6 12 0 12 5 A12 12 0 0 1 -12 5 C-12 0 -7 -6 0 -16 z"/>
+    <!-- eye (unending breath / arcane) -->
+    <g transform="translate(50 200)">
+      <path d="M-17 0 Q0 -15 17 0 Q0 15 -17 0 z"/>
+      <circle r="6" fill="#4b2a8a"/>
+    </g>
+    <!-- sword (might) -->
+    <g transform="translate(94 94) rotate(45)">
+      <path d="M-3 -18 L3 -18 L3 6 L-3 6 z"/>
+      <path d="M-10 6 h20 v5 h-20 z"/>
+      <path d="M-2.5 11 h5 v7 h-5 z"/>
+    </g>
+  </g>
+
+  <!-- click on a medallion -->
+  <g stroke="#ffe08a" stroke-width="5" stroke-linecap="round">
+    <line x1="340" y1="296" x2="356" y2="290"/>
+    <line x1="316" y1="340" x2="322" y2="356"/>
+    <line x1="338" y1="330" x2="352" y2="344"/>
+  </g>
+  <g filter="url(#shadow)" transform="translate(310 310) rotate(-10) scale(0.62)">
+    <path d="M0 0 l0 86 l22 -20 l16 36 l18 -8 l-16 -35 l30 -2 z"
+          fill="#ffffff" stroke="#0a1322" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>
