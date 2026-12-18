@@ -5,12 +5,54 @@
 **Catégories suggérées :** Buffs & Debuffs, Unit Frames > Raid Frames (ou Party), Class > Druid / Priest / Mage / Paladin
 **Version de jeu :** WoW Forever 1.60.1
 **Licence :** MIT
+**CurseForge project ID :** 1884260
 **Source :** https://github.com/warblups/SmartGroupBuff
 **Issues :** https://github.com/warblups/SmartGroupBuff/issues
 
 ---
 
-## Description (champ principal)
+## Description (champ principal, bilingue — copier tout ce qui suit)
+
+**SmartGroupBuff** shows every buff on your party or raid members and lets you cast the missing ones **with a single click**.
+*🇫🇷 Version française plus bas.*
+
+A small window pops up by itself when someone is missing a buff, or when a buff drops below **5 minutes** remaining (configurable). Click the icon and the spell goes to the right player. Once everyone is buffed, the window closes again.
+
+### Features
+
+- One row per member, name in class colour, one icon for each buff **you** can cast that is useful to **their** class
+- Status at a glance: missing (red), to refresh (yellow + time left), active, out of range
+- **Left-click**: single-target version. **Right-click**: group version (Gift of the Wild, Prayer of Fortitude, Arcane Brilliance, Greater Blessings…)
+- Recognises **every rank** and buffs cast by other players
+- **"Next buff"** button to buff the whole group by repeated clicks, **"Next player"** button, progress bar
+- **Options**: tracked buffs, which classes receive each buff, rank to cast (max, based on the target's level, or fixed), priority, notifications (sound, on-screen message), window size and lock
+- **Paladin blessings**: all shown, only one counts per player, the others are one-click alternatives
+- Lightweight: no permanent loop, everything is driven by game events
+
+### Supported classes
+
+Druid, Priest, Mage, Paladin, Warrior (Battle Shout), Warlock and Shaman (situational buffs can be enabled in the options).
+
+### Safety
+
+No spell is ever cast without your click. The addon only uses the secure buttons provided by the game, with no automation and no way around combat restrictions.
+
+### Commands
+
+- `/sgb`: show / hide the window
+- `/sgb config`: options
+- `/sgb seuil 5`: refresh threshold in minutes
+- `/sgb help`: all commands
+
+The in-game interface is currently in French; an English translation is planned.
+
+Full guide (French): https://github.com/warblups/SmartGroupBuff/blob/main/GUIDE.md
+
+*Beta version: feedback is welcome in the comments or on GitHub.*
+
+---
+
+## 🇫🇷 Français
 
 **SmartGroupBuff** affiche les buffs de chaque membre de votre groupe ou raid et vous permet d'appliquer ceux qui manquent **en un clic**.
 
@@ -19,12 +61,12 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 ### Fonctionnalités
 
 - Une ligne par membre, nom à la couleur de sa classe, une icône par buff que **vous** savez lancer et qui sert à **sa** classe
-- État en un coup d'œil : manquant (rouge), à renouveler (jaune + temps), actif, hors de portée
-- **Clic gauche** : version individuelle — **Clic droit** : version de groupe (Don du fauve, Prière de robustesse, Illumination des arcanes, bénédictions supérieures…)
+- État en un coup d'œil : manquant (rouge), à renouveler (jaune + temps restant), actif, hors de portée
+- **Clic gauche** : version individuelle. **Clic droit** : version de groupe (Don du fauve, Prière de robustesse, Illumination des arcanes, bénédictions supérieures…)
 - Reconnaît **tous les rangs** et les buffs posés par d'autres joueurs
 - Bouton **« prochain buff »** pour buffer tout le groupe en enchaînant les clics, bouton **« Joueur suivant »**, barre de progression
-- **Options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou fixe), priorité, notifications (son, message), taille et verrouillage de la fenêtre
-- **Bénédictions de paladin** : toutes affichées, une seule compte par joueur, les autres sont des options en un clic
+- **Options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou fixe), priorité, notifications (son, message à l'écran), taille et verrouillage de la fenêtre
+- **Bénédictions de paladin** : toutes affichées, une seule compte par joueur, les autres sont des alternatives en un clic
 - Léger : aucune boucle permanente, tout est piloté par les événements du jeu
 
 ### Classes prises en charge
