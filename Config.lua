@@ -74,6 +74,7 @@ end
 function Config.SetEnabled(b, v) BuffSettings(b.key, true).enabled = v and true or false end
 
 function Config.AppliesTo(b, classFile)
+    if b.self then return true end -- player's row only, filtered by BuffScanner
     classFile = Val(classFile)
     if classFile == nil then return true end
     local s = BuffSettings(b.key)
@@ -417,7 +418,14 @@ local function PaintRow(r, b)
     r.rankNext:SetEnabled(canRank)
     r.rank:SetAlpha(canRank and 1 or 0.4)
 
+    if not r.selfText then
+        r.selfText = Font(r, "GameFontDisableSmall")
+        r.selfText:SetPoint("LEFT", r.classes[1], "LEFT", 0, 0)
+        r.selfText:SetText(L["Yourself only"])
+    end
+    r.selfText:SetShown(b.self and true or false)
     for _, cb in ipairs(r.classes) do
+        cb:SetShown(not b.self)
         local on = Config.AppliesTo(b, cb.class)
         local cr, cg, cbb = ClassColor(cb.class)
         if on then

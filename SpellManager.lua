@@ -113,6 +113,24 @@ function SM.Refresh()
     end
     if ns.Config then ns.Config.Invalidate() end
     ns.Log("Sorts de buff connus : " .. #SM.known)
+    if ns.db and ns.db.debug then ns.SafeCall(SM.DebugDump, book) end
+end
+
+-- Debug log (/sgb debug): how every Database buff resolved on this client.
+function SM.DebugDump(book)
+    for _, b in ipairs(DB.buffs) do
+        local parts = {}
+        for _, id in ipairs(b.single) do
+            parts[#parts + 1] = id .. (IsKnown(id) and "+" or "-") .. "=" .. tostring(DB.SpellName(id) or "nil")
+        end
+        local inBook = {}
+        for _, r in ipairs((b.singleName and book[b.singleName]) or {}) do
+            inBook[#inBook + 1] = r.id .. "/" .. tostring(r.sub)
+        end
+        local k = b.known
+        ns.Log(string.format("[spell] %s name=%s known=%s book={%s} ids={%s}", b.key, tostring(b.singleName),
+            k and tostring(k.singleId) or "no", table.concat(inBook, ","), table.concat(parts, " ")))
+    end
 end
 
 ns.On("LOGIN", function()

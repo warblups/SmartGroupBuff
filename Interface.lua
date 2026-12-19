@@ -285,7 +285,7 @@ function UI.Layout()
                 buffs[#buffs + 1] = b
             end
         end
-        if #buffs > 0 or not hidePresent then
+        if #buffs > 0 or (not hidePresent and #list > 0) then
             rows[#rows + 1] = { m = m, buffs = buffs }
             if #buffs > maxN then maxN = #buffs end
         end

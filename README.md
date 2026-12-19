@@ -20,17 +20,18 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 
 ## Classes et buffs pris en charge
 
-Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *(option)* sont situationnels : désactivés par défaut, ils s'activent dans les options.
+Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *(option)* sont situationnels : désactivés par défaut, ils s'activent dans les options. Les buffs **perso** (sur vous uniquement) n'apparaissent que sur votre propre ligne.
 
 | Classe | Buffs |
 |---|---|
-| Druide | Marque du fauve / Don du fauve, Epines |
-| Prêtre | Robustesse, Esprit divin, Protection contre l'Ombre (+ versions de groupe), Gardien de peur *(option)* |
-| Mage | Intelligence / Illumination des arcanes, Amplification et Atténuation de la magie *(option)* |
-| Paladin | Bénédictions de puissance, de sagesse, des rois (+ supérieures), de lumière, du sanctuaire, de salut *(option)* |
+| Druide | Marque du fauve / Don du fauve, Epines ; perso : Augure de clarté |
+| Prêtre | Robustesse, Esprit divin, Protection contre l'Ombre (+ versions de groupe), Gardien de peur *(option)* ; perso : Feu intérieur |
+| Mage | Intelligence / Illumination des arcanes, Amplification et Atténuation de la magie *(option)* ; perso : Armure de glace / du mage / de givre (une seule compte) |
+| Paladin | Bénédictions de puissance, de sagesse, des rois (+ supérieures), de lumière, du sanctuaire, de salut *(option)* ; perso : Fureur vertueuse *(option)* |
 | Guerrier | Cri de guerre (touche votre groupe, sans cible) |
-| Démoniste | Respiration interminable *(option)* |
-| Chaman | Respiration aquatique, Marche sur l'eau *(option)* |
+| Chasseur | Aura de précision (talent, touche votre groupe) |
+| Démoniste | Respiration interminable, Détection de l'invisibilité *(option)* ; perso : Armure démoniaque / Peau de démon (une seule compte) |
+| Chaman | Respiration aquatique, Marche sur l'eau *(option)* ; perso : Bouclier de foudre |
 
 ## Installation
 

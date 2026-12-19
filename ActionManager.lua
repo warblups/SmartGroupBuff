@@ -89,7 +89,7 @@ function AM.Configure(btn, m, b)
     btn.sgbMember, btn.sgbBuff = m, b
     local single = b and SingleSpell(b, m)
     if m and single then
-        btn:SetAttribute("unit", b.party and "player" or m.unit)
+        btn:SetAttribute("unit", (b.party or b.self) and "player" or m.unit)
         btn:SetAttribute("type1", "spell")
         btn:SetAttribute("spell1", single)
         local group = GroupSpell(b)

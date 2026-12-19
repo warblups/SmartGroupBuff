@@ -207,7 +207,8 @@ function BS.BuffRoles(m)
     local list, roles, families = {}, {}, {}
     local Config = ns.Config
     for _, b in ipairs(Config.OrderedKnown()) do
-        if Config.IsEnabled(b) and Config.AppliesTo(b, m.classFile) and (not b.party or SameSubgroup(m)) then
+        if Config.IsEnabled(b) and Config.AppliesTo(b, m.classFile)
+            and (not b.party or SameSubgroup(m)) and (not b.self or m.isPlayer) then
             list[#list + 1] = b
             if b.exclusive then
                 local f = families[b.exclusive]

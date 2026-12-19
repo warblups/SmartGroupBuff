@@ -96,6 +96,7 @@ if locale == "frFR" then
         ["Blessings (and Amplify/Dampen Magic): all are shown, the first one in the list for the class counts, the others are grey alternatives. Right-click = group version."] =
             "Bénédictions (et Amplification/Atténuation) : toutes s'affichent, la première de la liste pour la classe compte, les autres sont des options grises. Clic droit = version de groupe.",
         ["Open the options"] = "Ouvrir les options",
+        ["Yourself only"] = "Vous uniquement",
 
         -- Interface
         ["To refresh"] = "À renouveler",
