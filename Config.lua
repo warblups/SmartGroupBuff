@@ -175,7 +175,7 @@ for _, t in ipairs({
     local cmd, key, label, frCmd = t[1], t[2], t[3], t[4]
     ns.AddCommand(cmd, "- " .. label:lower() .. " (on/off)", function()
         ns.db[key] = not ns.db[key]
-        ns.Out(label .. " : " .. OnOff(ns.db[key]))
+        ns.Out(label .. L[": "] .. OnOff(ns.db[key]))
         Config.Changed()
     end, frCmd)
 end
@@ -187,7 +187,7 @@ ns.AddCommand("buff", L["[key] - list your buffs / toggle a buff"], function(arg
         local b = DB.byKey[key]
         if not b then ns.Out(string.format(L["Unknown buff: %s"], key)); return end
         Config.SetEnabled(b, not Config.IsEnabled(b))
-        ns.Out(key .. " : " .. OnOff(Config.IsEnabled(b)))
+        ns.Out(key .. L[": "] .. OnOff(Config.IsEnabled(b)))
         Config.Changed()
         return
     end
@@ -494,7 +494,7 @@ function Options.Create()
         { "hidePresent", L["Only show buffs to apply"] },
         { "autoPopup", L["Open the window automatically"] },
         { "autoHide", L["Close the window when everyone is buffed"] },
-        { "showSolo", L["Also track my buffs when not in a group"] },
+        { "showSolo", L["Also work when solo (not in a group)"] },
         { "locked", L["Lock the window position"] },
     }
     local right = {

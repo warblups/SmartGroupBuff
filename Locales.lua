@@ -24,6 +24,7 @@ if locale == "frFR" then
     local T = {
         -- Core
         ["ERROR"] = "ERREUR",
+        [": "] = " : ",
         ["SmartGroupBuff %s - commands:"] = "SmartGroupBuff %s - commandes :",
         ["- show/hide the window"] = "- affiche/masque la fenêtre",
         ["v%s loaded - client %s (build %s, interface %s). /sgb: window, /sgb help: commands."] =
@@ -75,7 +76,7 @@ if locale == "frFR" then
         ["Only show buffs to apply"] = "Afficher seulement les buffs à appliquer",
         ["Open the window automatically"] = "Ouvrir la fenêtre automatiquement",
         ["Close the window when everyone is buffed"] = "Fermer la fenêtre quand tout est buffé",
-        ["Also track my buffs when not in a group"] = "Suivre aussi mes buffs hors groupe",
+        ["Also work when solo (not in a group)"] = "Activer aussi en solo (hors groupe)",
         ["Lock the window position"] = "Verrouiller la position de la fenêtre",
         ["Sound when the window opens"] = "Son quand la fenêtre s'ouvre",
         ["On-screen message when the window opens"] = "Message à l'écran quand la fenêtre s'ouvre",
@@ -115,6 +116,8 @@ if locale == "frFR" then
         ["Not possible in combat."] = "Impossible en combat.",
         ["No group buff known."] = "Aucun buff de groupe connu.",
         ["All buffs are up."] = "Tous les buffs sont en place.",
+        ["Not in a group. Enable \"Also work when solo\" in the options (/sgb solo)."] =
+            "Pas en groupe. Cochez « Activer aussi en solo » dans les options (/sgb solo).",
         ["SmartGroupBuff: buffs to apply"] = "SmartGroupBuff : buffs à appliquer",
         ["Next player"] = "Joueur suivant",
         ["Needed"] = "Manquants",

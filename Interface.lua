@@ -337,13 +337,24 @@ function UI.Layout()
     end
 
     if #rows == 0 then
-        frame.empty:SetText(#SM.known == 0 and L["No group buff known."] or L["All buffs are up."])
+        local msg = L["All buffs are up."]
+        if #SM.known == 0 then
+            msg = L["No group buff known."]
+        elseif not GM.inGroup and not ns.db.showSolo then
+            msg = L["Not in a group. Enable \"Also work when solo\" in the options (/sgb solo)."]
+        end
+        frame.empty:SetText(msg)
         frame.empty:Show()
     else
         frame.empty:Hide()
     end
 
-    frame:SetHeight(HEADER_H + math.max(1, #rows) * rowH + FOOTER_H)
+    local bodyH = math.max(1, #rows) * rowH
+    if #rows == 0 then
+        local h = frame.empty:GetStringHeight()
+        if type(h) == "number" then bodyH = math.max(bodyH, math.ceil(h) + 8) end
+    end
+    frame:SetHeight(HEADER_H + bodyH + FOOTER_H)
     UI.UpdateNext()
     UI.Refresh()
 end
@@ -540,7 +551,10 @@ function UI.Create()
     barBg:SetColorTexture(0, 0, 0, 0.5)
 
     frame.empty = MakeFont(frame, nil, "GameFontDisableSmall")
-    frame.empty:SetPoint("TOP", frame, "TOP", 0, -(HEADER_H + 4))
+    frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(HEADER_H + 4))
+    frame.empty:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -(HEADER_H + 4))
+    frame.empty:SetJustifyH("CENTER")
+    frame.empty:SetWordWrap(true)
 
     -- Footer: "next missing buff" (secure) and "next player".
     local nb = CreateFrame("Button", "SmartGroupBuffNextButton", frame, "SecureActionButtonTemplate")
