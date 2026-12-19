@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.5.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.5.1 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -24,7 +24,7 @@ Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *
 
 | Classe | Buffs |
 |---|---|
-| Druide | Marque du fauve / Don du fauve, Epines ; perso : Augure de clarté |
+| Druide | Marque du fauve / Don du fauve, Epines |
 | Prêtre | Robustesse, Esprit divin, Protection contre l'Ombre (+ versions de groupe), Gardien de peur *(option)* ; perso : Feu intérieur |
 | Mage | Intelligence / Illumination des arcanes, Amplification et Atténuation de la magie *(option)* ; perso : Armure de glace / du mage / de givre (une seule compte) |
 | Paladin | Bénédictions de puissance, de sagesse, des rois (+ supérieures), de lumière, du sanctuaire, de salut *(option)* ; perso : Fureur vertueuse *(option)* |

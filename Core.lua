@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.5.0"
+ns.version = "0.5.1"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------

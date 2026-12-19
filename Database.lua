@@ -46,7 +46,6 @@ DB.buffs = {
     -- Druid
     { key = "MOTW", caster = "DRUID", single = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, group = { 21849, 21850 } },
     { key = "THORNS", caster = "DRUID", single = { 467, 782, 1075, 8914, 9756, 9910 } },
-    { key = "OMEN", caster = "DRUID", single = { 16864 }, self = true },
     -- Priest
     { key = "FORTITUDE", caster = "PRIEST", single = { 1243, 1244, 1245, 2791, 10937, 10938 }, group = { 21562, 21564 } },
     { key = "SPIRIT", caster = "PRIEST", single = { 14752, 14818, 14819, 27841 }, group = { 27681 }, targets = MANA },

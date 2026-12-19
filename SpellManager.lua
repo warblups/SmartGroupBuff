@@ -27,6 +27,15 @@ local function IsKnown(id)
     return false
 end
 
+-- Passive spells (talent auras...) are never something to click on.
+local function IsPassive(id)
+    if id and C_Spell and type(C_Spell.IsSpellPassive) == "function" then
+        local ok, r = pcall(C_Spell.IsSpellPassive, id)
+        return ok and Val(r) == true
+    end
+    return false
+end
+
 local function SpellSubtext(id)
     if C_Spell and type(C_Spell.GetSpellSubtext) == "function" then
         local ok, s = pcall(C_Spell.GetSpellSubtext, id)
@@ -103,6 +112,8 @@ function SM.Refresh()
         if b.group then
             k.groupId, k.groupName, k.groupRank = BestRank(book, b.groupName, b.group)
         end
+        if IsPassive(k.singleId) then k.singleId = nil end
+        if IsPassive(k.groupId) then k.groupId = nil end
         if k.singleId or k.groupId then
             b.known = k
             SM.known[#SM.known + 1] = b
