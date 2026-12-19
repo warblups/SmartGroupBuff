@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.4.0"
+ns.version = "0.5.0"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------
@@ -77,7 +77,7 @@ function ns.Out(msg)
 end
 
 function ns.Error(where, err)
-    ns.Out("|cffff4040ERREUR|r [" .. tostring(where) .. "] " .. ns.Str(err))
+    ns.Out("|cffff4040" .. ns.L["ERROR"] .. "|r [" .. tostring(where) .. "] " .. ns.Str(err))
 end
 
 ---------------------------------------------------------------------------
@@ -154,14 +154,18 @@ end
 ns.commands = {}
 ns.commandOrder = {}
 
-function ns.AddCommand(name, help, fn)
-    ns.commands[name] = { help = help, fn = fn }
-    table.insert(ns.commandOrder, name)
+-- name: English command; frName: optional French alias (shown in the help on
+-- a frFR client). Both always work.
+function ns.AddCommand(name, help, fn, frName)
+    local entry = { help = help, fn = fn }
+    ns.commands[name] = entry
+    if frName then ns.commands[frName] = entry end
+    table.insert(ns.commandOrder, (frName and ns.locale == "frFR") and frName or name)
 end
 
 local function ShowHelp()
-    ns.Out("SmartGroupBuff " .. ns.version .. " - commandes :")
-    DEFAULT_CHAT_FRAME:AddMessage("  |cffffd100/sgb|r - affiche/masque la fenêtre")
+    ns.Out(string.format(ns.L["SmartGroupBuff %s - commands:"], ns.version))
+    DEFAULT_CHAT_FRAME:AddMessage("  |cffffd100/sgb|r " .. ns.L["- show/hide the window"])
     for _, name in ipairs(ns.commandOrder) do
         DEFAULT_CHAT_FRAME:AddMessage("  |cffffd100/sgb " .. name .. "|r " .. ns.commands[name].help)
     end
@@ -192,7 +196,7 @@ end)
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
     local version, build, _, toc = GetBuildInfo()
-    ns.Out(string.format("v%s chargé - client %s (build %s, interface %s). /sgb : fenêtre, /sgb help : commandes.",
+    ns.Out(string.format(ns.L["v%s loaded - client %s (build %s, interface %s). /sgb: window, /sgb help: commands."],
         ns.version, ns.Str(version), ns.Str(build), ns.Str(toc)))
     ns.Fire("LOGIN")
 end)

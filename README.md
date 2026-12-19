@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.4.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.5.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -45,6 +45,8 @@ Seuls les sorts que votre personnage connaît apparaissent. Les buffs marqués *
 
 Compatibilité : client **WoW Forever 1.60.1** (`## Interface: 16001`). L'addon n'est pas prévu pour les autres versions de WoW.
 
+Langues : **français** et **anglais**, choisis automatiquement selon la langue du client (anglais pour toutes les autres langues). Les noms de sorts viennent du jeu et sont donc toujours dans la langue du client. Pour ajouter une langue, il suffit de compléter `Locales.lua`.
+
 ## Démarrage rapide
 
 1. Rejoignez un groupe : la fenêtre apparaît dès qu'un buff manque.
@@ -59,8 +61,8 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 |---|---|
 | `/sgb` | Affiche ou masque la fenêtre |
 | `/sgb config` | Ouvre les options |
-| `/sgb seuil 5` | La fenêtre réapparaît quand un buff passe sous 5 minutes |
-| `/sgb manquants` | Affiche seulement les buffs à appliquer / tous les buffs |
+| `/sgb seuil 5` (ou `threshold`) | La fenêtre réapparaît quand un buff passe sous 5 minutes |
+| `/sgb manquants` (ou `missing`) | Affiche seulement les buffs à appliquer / tous les buffs |
 | `/sgb popup` | Active / désactive l'ouverture automatique |
 | `/sgb autohide` | Active / désactive la fermeture automatique |
 | `/sgb solo` | Suit aussi vos propres buffs quand vous n'êtes pas groupé |
@@ -87,6 +89,7 @@ Code Lua modulaire, sans dépendance :
 | Fichier | Rôle |
 |---|---|
 | `Core.lua` | Initialisation, événements, commandes, helpers pour les valeurs « secrètes » du client |
+| `Locales.lua` | Textes de l'interface (anglais par défaut, français pour un client frFR) |
 | `GroupManager.lua` | Suivi des membres du groupe / raid |
 | `Database.lua` | Définition des buffs (ID de chaque rang, variantes de groupe, classes cibles) |
 | `SpellManager.lua` | Sorts connus et rangs disponibles |

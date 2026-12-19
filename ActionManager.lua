@@ -15,6 +15,7 @@
 -- that click only. The cast result is reported in the chat.
 
 local _, ns = ...
+local L = ns.L
 local IsSecret, Val = ns.IsSecret, ns.Val
 local DB, GM, BS = ns.Database, ns.GroupManager, ns.BuffScanner
 
@@ -107,19 +108,19 @@ end
 -- Is the click still meaningful? Returns ok, reason.
 local function Validate(btn, isGroup)
     local m, b = btn.sgbMember, btn.sgbBuff
-    if not (m and b) then return false, "rien à lancer" end
+    if not (m and b) then return false, L["nothing to cast"] end
     local guidNow, guidKnown = Val(UnitGUID(m.unit)), Val(m.guid)
     if Val(UnitExists(m.unit)) ~= true or (guidNow and guidKnown and guidNow ~= guidKnown) then
         if GM.RequestRebuild then GM.RequestRebuild() end
-        return false, MemberName(m) .. " n'est plus dans le groupe"
+        return false, string.format(L["%s is no longer in the group"], MemberName(m))
     end
     local status = BS.MemberStatus(m)
-    if status == "dead" then return false, MemberName(m) .. " est mort" end
-    if status == "offline" then return false, MemberName(m) .. " est déconnecté" end
+    if status == "dead" then return false, string.format(L["%s is dead"], MemberName(m)) end
+    if status == "offline" then return false, string.format(L["%s is offline"], MemberName(m)) end
     if isGroup then
-        if not BS.AnyoneNeeds(b) then return false, AM.SpellLabel(b, true) .. " : personne n'en a besoin" end
+        if not BS.AnyoneNeeds(b) then return false, string.format(L["%s: nobody needs it"], AM.SpellLabel(b, true)) end
     elseif BS.GetState(m, b) == "present" then
-        return false, AM.SpellLabel(b) .. " déjà actif sur " .. MemberName(m)
+        return false, string.format(L["%s already active on %s"], AM.SpellLabel(b), MemberName(m))
     end
     return true
 end
@@ -169,7 +170,7 @@ local function PendingMatches(unit, spellID)
 end
 
 local function Target(p)
-    return p.group and "groupe" or MemberName(p.member)
+    return p.group and L["group"] or MemberName(p.member)
 end
 
 local function Report(prefix, spellID)
@@ -191,7 +192,7 @@ end)
 
 local function Failed(_, unit, _, spellID)
     if not PendingMatches(unit, spellID) then return end
-    Report("|cffff4040Échec|r", spellID)
+    Report("|cffff4040" .. L["Failed"] .. "|r", spellID)
     pending = nil
 end
 ns.RegisterEvent("UNIT_SPELLCAST_FAILED", Failed)

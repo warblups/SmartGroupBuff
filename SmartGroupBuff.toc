@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: SmartGroupBuff
-## Notes: Buffs du groupe et application en un clic
+## Notes: Group buffs at a glance, cast in one click
+## Notes-frFR: Buffs du groupe et application en un clic
 ## Author: warblups
 ## Version: @project-version@
 ## X-License: MIT
@@ -9,6 +10,7 @@
 ## SavedVariablesPerCharacter: SmartGroupBuffDB
 
 Core.lua
+Locales.lua
 Database.lua
 Config.lua
 GroupManager.lua

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Greenfield project. Currently the only source of truth is `projet.txt` (French), the full specification for **SmartGroupBuff**: a personal Lua addon for the **WoW Forever** client that shows the buffs of each group member and lets the player apply missing buffs through clickable buttons. Read `projet.txt` before starting any task; it defines the scope, the step order, and the constraints below.
 
-Git repository (branch `main`, no remote yet).
+Git repository (branch `main`, remote `origin` = https://github.com/warblups/SmartGroupBuff). CurseForge project ID 1884260 (`CF_API_KEY` secret set on the repo). 0.4.0 was uploaded to CurseForge by hand (zip built locally, no git tag); the first tag-driven release will be v0.4.1 — watch the Actions run, the packager's game-version mapping for Forever (interface 16001) is untested.
 
 ## Non-negotiable constraints (from the spec)
 
@@ -43,6 +43,7 @@ Independent Lua modules (names fixed by the spec), all loaded via the addon's `.
 | File | Responsibility |
 |---|---|
 | `Core.lua` | Addon init, event frame, dispatching events to modules |
+| `Locales.lua` | UI strings: English keys = default, `frFR` overrides via `GetLocale()`; modules use `local L = ns.L` (0.5.0) |
 | `GroupManager.lua` | Tracking party/raid members and roster changes |
 | `BuffScanner.lua` | Reading auras on units; matches **any rank** of a buff spell; present/missing/not-applicable state and remaining duration |
 | `SpellManager.lua` | Which buff spells the player knows, ranks, group vs. single-target variants |

@@ -9,6 +9,7 @@
 -- Priority: db.order = list of buff keys (missing keys keep Database order).
 
 local _, ns = ...
+local L = ns.L
 local Val = ns.Val
 
 local Config = {}
@@ -148,43 +149,43 @@ end
 
 local function OnOff(v) return v and "|cff40ff40ON|r" or "|cffff4040OFF|r" end
 
-ns.AddCommand("config", "- ouvre les options", function()
+ns.AddCommand("config", L["- open the options"], function()
     if ns.Options then ns.Options.Toggle() end
 end)
 
-ns.AddCommand("seuil", "<minutes> - la fenêtre réapparaît quand un buff passe sous ce temps (défaut 5)", function(arg)
+ns.AddCommand("threshold", L["<minutes> - the window reappears when a buff drops below this time (default 5)"], function(arg)
     local s = (arg or ""):gsub(",", ".")
     local n = tonumber(s)
     if not n or n < 0 or n > 120 then
-        ns.Out(string.format("Seuil actuel : %g min. Usage : /sgb seuil 5", ns.db.threshold / 60))
+        ns.Out(string.format(L["Current threshold: %g min. Usage: /sgb threshold 5"], ns.db.threshold / 60))
         return
     end
     ns.db.threshold = math.floor(n * 60 + 0.5)
-    ns.Out(string.format("Seuil de renouvellement : %g min (limité au tiers de la durée des buffs courts).", n))
+    ns.Out(string.format(L["Refresh threshold: %g min (capped at a third of short buffs' duration)."], n))
     Config.Changed()
-end)
+end, "seuil")
 
 for _, t in ipairs({
-    { "manquants", "hidePresent", "Seulement les buffs à appliquer" },
-    { "popup", "autoPopup", "Ouverture automatique" },
-    { "autohide", "autoHide", "Fermeture automatique" },
-    { "solo", "showSolo", "Mode solo" },
-    { "lock", "locked", "Position verrouillée" },
+    { "missing", "hidePresent", L["Only buffs to apply"], "manquants" },
+    { "popup", "autoPopup", L["Automatic popup"] },
+    { "autohide", "autoHide", L["Automatic hide"] },
+    { "solo", "showSolo", L["Solo mode"] },
+    { "lock", "locked", L["Position locked"] },
 }) do
-    local cmd, key, label = t[1], t[2], t[3]
+    local cmd, key, label, frCmd = t[1], t[2], t[3], t[4]
     ns.AddCommand(cmd, "- " .. label:lower() .. " (on/off)", function()
         ns.db[key] = not ns.db[key]
         ns.Out(label .. " : " .. OnOff(ns.db[key]))
         Config.Changed()
-    end)
+    end, frCmd)
 end
 
-ns.AddCommand("buff", "[clé] - liste vos buffs / active-désactive un buff", function(arg)
+ns.AddCommand("buff", L["[key] - list your buffs / toggle a buff"], function(arg)
     local DB = ns.Database
     local key = (arg or ""):upper()
     if key ~= "" then
         local b = DB.byKey[key]
-        if not b then ns.Out("Buff inconnu : " .. key); return end
+        if not b then ns.Out(string.format(L["Unknown buff: %s"], key)); return end
         Config.SetEnabled(b, not Config.IsEnabled(b))
         ns.Out(key .. " : " .. OnOff(Config.IsEnabled(b)))
         Config.Changed()
@@ -195,17 +196,17 @@ ns.AddCommand("buff", "[clé] - liste vos buffs / active-désactive un buff", fu
         any = true
         ns.Out(string.format("  %s - %s %s", b.key, b.singleName or "?", OnOff(Config.IsEnabled(b))))
     end
-    if not any then ns.Out("Aucun buff connu pour ce personnage.") end
+    if not any then ns.Out(L["No known buff for this character."]) end
 end)
 
-ns.AddCommand("debug", "- journal de débogage dans les SavedVariables (on/off)", function()
+ns.AddCommand("debug", L["- debug log in the SavedVariables (on/off)"], function()
     ns.db.debug = not ns.db.debug
     if not ns.db.debug then ns.db.log = nil end
-    ns.Out("Journal de débogage : " .. OnOff(ns.db.debug)
-        .. (ns.db.debug and " (écrit au /reload dans WTF\\...\\SavedVariables\\SmartGroupBuff.lua)" or ""))
+    ns.Out(L["Debug log: "] .. OnOff(ns.db.debug)
+        .. (ns.db.debug and L[" (written on /reload to WTF\\...\\SavedVariables\\SmartGroupBuff.lua)"] or ""))
 end)
 
-ns.AddCommand("reset", "- replace la fenêtre au centre", function()
+ns.AddCommand("reset", L["- move the window back to the centre"], function()
     ns.db.point = nil
     ns.db.width = DEFAULTS.width
     ns.db.scale = 1
@@ -222,8 +223,7 @@ ns.Options = Options
 
 local WIN_W, WIN_H = 640, 580
 local ROW_H = 26
-local CLASS_ABBR = { WARRIOR = "Gu", PALADIN = "Pa", HUNTER = "Ch", ROGUE = "Vo", PRIEST = "Pr",
-    SHAMAN = "Sh", MAGE = "Ma", WARLOCK = "Dé", DRUID = "Dr" }
+local CLASS_ABBR = ns.CLASS_ABBR
 
 local win
 local rows = {}
@@ -312,8 +312,8 @@ end
 
 local function RankLabel(mode)
     if not mode then return "Max" end
-    if mode == "auto" then return "Auto (niveau)" end
-    return "Rang " .. mode
+    if mode == "auto" then return L["Auto (level)"] end
+    return string.format(L["Rank %s"], tostring(mode))
 end
 
 local function CycleRank(b, dir)
@@ -339,7 +339,7 @@ local function CreateRow(parent, i)
         Config.SetEnabled(r.buff, self:GetChecked())
         Config.Changed()
     end)
-    Tooltip(r.check, "Surveiller ce buff")
+    Tooltip(r.check, L["Track this buff"])
 
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(20, 20)
@@ -355,11 +355,11 @@ local function CreateRow(parent, i)
     r.up = Button(r, "^", 20, 18)
     r.up:SetPoint("LEFT", r.name, "RIGHT", 4, 0)
     r.up:SetScript("OnClick", function() Config.Move(r.buff, -1); Config.Changed() end)
-    Tooltip(r.up, "Monter (priorité plus haute)")
+    Tooltip(r.up, L["Move up (higher priority)"])
     r.down = Button(r, "v", 20, 18)
     r.down:SetPoint("LEFT", r.up, "RIGHT", 2, 0)
     r.down:SetScript("OnClick", function() Config.Move(r.buff, 1); Config.Changed() end)
-    Tooltip(r.down, "Descendre")
+    Tooltip(r.down, L["Move down"])
 
     r.rankPrev = Button(r, "<", 18, 18)
     r.rankPrev:SetPoint("LEFT", r.down, "RIGHT", 10, 0)
@@ -370,7 +370,7 @@ local function CreateRow(parent, i)
     r.rankNext = Button(r, ">", 18, 18)
     r.rankNext:SetPoint("LEFT", r.rank, "RIGHT", 2, 0)
     r.rankNext:SetScript("OnClick", function() CycleRank(r.buff, 1) end)
-    Tooltip(r.rankNext, "Rang lancé au clic gauche :\nMax = rang le plus haut\nAuto = selon le niveau de la cible\nRang N = rang fixe")
+    Tooltip(r.rankNext, L["Rank cast on left-click:\nMax = highest rank\nAuto = based on the target's level\nRank N = fixed rank"])
 
     r.classes = {}
     local prev = r.rankNext
@@ -389,8 +389,8 @@ local function CreateRow(parent, i)
             Config.Changed()
         end)
         Tooltip(cb, function()
-            return ClassName(c) .. " : " .. (Config.AppliesTo(r.buff, c) and "reçoit ce buff" or "ignoré")
-                .. "\nCliquer pour changer"
+            return ClassName(c) .. " : " .. (Config.AppliesTo(r.buff, c) and L["receives this buff"] or L["ignored"])
+                .. L["\nClick to change"]
         end)
         r.classes[ci] = cb
         prev = cb
@@ -487,20 +487,20 @@ function Options.Create()
     -- General settings: two columns of checkboxes.
     local general = Font(win, "GameFontNormalSmall")
     general:SetPoint("TOPLEFT", 18, -40)
-    general:SetText("Général")
+    general:SetText(L["General"])
 
     widgets.checks = {}
     local left = {
-        { "hidePresent", "Afficher seulement les buffs à appliquer" },
-        { "autoPopup", "Ouvrir la fenêtre automatiquement" },
-        { "autoHide", "Fermer la fenêtre quand tout est buffé" },
-        { "showSolo", "Suivre aussi mes buffs hors groupe" },
-        { "locked", "Verrouiller la position de la fenêtre" },
+        { "hidePresent", L["Only show buffs to apply"] },
+        { "autoPopup", L["Open the window automatically"] },
+        { "autoHide", L["Close the window when everyone is buffed"] },
+        { "showSolo", L["Also track my buffs when not in a group"] },
+        { "locked", L["Lock the window position"] },
     }
     local right = {
-        { "notifySound", "Son quand la fenêtre s'ouvre" },
-        { "notifyScreen", "Message à l'écran quand la fenêtre s'ouvre" },
-        { "notifyChat", "Résultat des sorts dans le chat" },
+        { "notifySound", L["Sound when the window opens"] },
+        { "notifyScreen", L["On-screen message when the window opens"] },
+        { "notifyChat", L["Spell results in the chat"] },
     }
     for col, list in ipairs({ left, right }) do
         for i, t in ipairs(list) do
@@ -515,7 +515,7 @@ function Options.Create()
         end
     end
 
-    local th = Stepper(win, "Renouveler sous", 210)
+    local th = Stepper(win, L["Refresh below"], 210)
     th:SetPoint("TOPLEFT", 334, -54 - 3 * 22 - 4)
     th.minus:SetScript("OnClick", function()
         ns.db.threshold = math.max(0, ns.db.threshold - 60); Config.Changed()
@@ -523,11 +523,10 @@ function Options.Create()
     th.plus:SetScript("OnClick", function()
         ns.db.threshold = math.min(3600, ns.db.threshold + 60); Config.Changed()
     end)
-    Tooltip(th, "La fenêtre réapparaît quand un buff passe sous ce temps restant.\n"
-        .. "Pour les buffs courts, limité au tiers de leur durée.")
+    Tooltip(th, L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."])
     widgets.threshold = th
 
-    local sc = Stepper(win, "Taille de la fenêtre", 210)
+    local sc = Stepper(win, L["Window size"], 210)
     sc:SetPoint("TOPLEFT", th, "BOTTOMLEFT", 0, -4)
     sc.minus:SetScript("OnClick", function()
         ns.db.scale = math.max(0.6, ns.db.scale - 0.1); Config.Changed()
@@ -537,7 +536,7 @@ function Options.Create()
     end)
     widgets.scale = sc
 
-    local reset = Button(win, "Recentrer la fenêtre", 140, 20)
+    local reset = Button(win, L["Recenter the window"], 140, 20)
     reset:SetPoint("TOPLEFT", 20, -54 - 5 * 22 - 4)
     reset:SetScript("OnClick", function()
         ns.db.point = nil
@@ -548,9 +547,9 @@ function Options.Create()
     -- Buff list.
     local header = Font(win, "GameFontNormalSmall")
     header:SetPoint("TOPLEFT", 18, -200)
-    header:SetText("Vos buffs (ordre = priorité)")
-    for _, c in ipairs({ { 0, "Actif" }, { 52, "Sort" }, { 206, "Ordre" }, { 258, "Rang (clic gauche)" },
-        { 386, "Classes qui le reçoivent" } }) do
+    header:SetText(L["Your buffs (order = priority)"])
+    for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 206, L["Order"] }, { 258, L["Rank (left-click)"] },
+        { 386, L["Classes that receive it"] } }) do
         local fs = Font(win, "GameFontDisableSmall")
         fs:SetPoint("TOPLEFT", 16 + c[1], -216)
         fs:SetText(c[2])
@@ -562,14 +561,13 @@ function Options.Create()
 
     win.none = Font(win, "GameFontDisable")
     win.none:SetPoint("TOP", win.list, "TOP", 0, -20)
-    win.none:SetText("Aucun buff de groupe connu pour ce personnage.")
+    win.none:SetText(L["No group buff known for this character."])
 
     local note = Font(win, "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 18, 16)
     note:SetPoint("BOTTOMRIGHT", -18, 16)
     note:SetJustifyH("LEFT")
-    note:SetText("Bénédictions (et Amplification/Atténuation) : toutes s'affichent, la première de la liste "
-        .. "pour la classe compte, les autres sont des options grises. Clic droit = version de groupe.")
+    note:SetText(L["Blessings (and Amplify/Dampen Magic): all are shown, the first one in the list for the class counts, the others are grey alternatives. Right-click = group version."])
 end
 
 function Options.Toggle()
@@ -587,7 +585,7 @@ ns.On("LOGIN", function()
     local t = Font(panel, "GameFontNormalLarge")
     t:SetPoint("TOPLEFT", 16, -16)
     t:SetText("SmartGroupBuff")
-    local b = Button(panel, "Ouvrir les options", 160, 24)
+    local b = Button(panel, L["Open the options"], 160, 24)
     b:SetPoint("TOPLEFT", 16, -50)
     b:SetScript("OnClick", function()
         if SettingsPanel and SettingsPanel:IsShown() and type(HideUIPanel) == "function" then

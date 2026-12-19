@@ -12,6 +12,7 @@
 -- everything is buffed, unless it was opened by hand (/sgb).
 
 local _, ns = ...
+local L = ns.L
 local Val = ns.Val
 local GM, BS, SM, AM = ns.GroupManager, ns.BuffScanner, ns.SpellManager, ns.ActionManager
 
@@ -79,12 +80,12 @@ end
 ---------------------------------------------------------------------------
 
 local STATE_TEXT = {
-    present = { "Actif", 0.3, 1, 0.3 },
-    expiring = { "À renouveler", 1, 0.85, 0.1 },
-    missing = { "Manquant", 1, 0.3, 0.3 },
-    unknown = { "Inconnu (auras masquées)", 0.6, 0.6, 0.6 },
+    present = { L["Active"], 0.3, 1, 0.3 },
+    expiring = { L["To refresh"], 1, 0.85, 0.1 },
+    missing = { L["Missing"], 1, 0.3, 0.3 },
+    unknown = { L["Unknown (auras hidden)"], 0.6, 0.6, 0.6 },
 }
-local MEMBER_TEXT = { dead = "Mort", offline = "Déconnecté", gone = "Absent" }
+local MEMBER_TEXT = { dead = L["Dead"], offline = L["Offline"], gone = L["Gone"] }
 
 local function ShowTooltip(btn)
     local m, b = btn.sgbMember, btn.sgbBuff
@@ -101,20 +102,20 @@ local function ShowTooltip(btn)
     if roles[b] == "alt" and btn ~= frame.nextBtn then
         local mineActive = BS.MyActiveInFamily(m, b)
         if mineActive then
-            GameTooltip:AddLine("Option : remplacera votre " .. AM.SpellLabel(mineActive), 0.7, 0.7, 1, true)
+            GameTooltip:AddLine(string.format(L["Option: will replace your %s"], AM.SpellLabel(mineActive)), 0.7, 0.7, 1, true)
         else
-            GameTooltip:AddLine("Option, non comptée (un autre choix est prioritaire pour ce joueur)", 0.7, 0.7, 1, true)
+            GameTooltip:AddLine(L["Option, not counted (another choice has priority for this player)"], 0.7, 0.7, 1, true)
         end
     end
     local ms = BS.MemberStatus(m)
     if MEMBER_TEXT[ms] then GameTooltip:AddLine(MEMBER_TEXT[ms], 0.6, 0.6, 0.6) end
-    if not BS.InRange(m) then GameTooltip:AddLine("Hors de portée", 1, 0.3, 0.3) end
+    if not BS.InRange(m) then GameTooltip:AddLine(L["Out of range"], 1, 0.3, 0.3) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Clic gauche : " .. AM.SpellLabel(b) .. RankText(k.singleRank), 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L["Left-click: "] .. AM.SpellLabel(b) .. RankText(k.singleRank), 0.8, 0.8, 0.8)
     if k.groupName then
-        GameTooltip:AddLine("Clic droit : " .. k.groupName .. RankText(k.groupRank) .. " (groupe)", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(L["Right-click: "] .. k.groupName .. RankText(k.groupRank) .. L[" (group)"], 0.8, 0.8, 0.8)
     end
-    if InCombat() then GameTooltip:AddLine("En combat : mise à jour après le combat", 1, 0.5, 0) end
+    if InCombat() then GameTooltip:AddLine(L["In combat: updated after combat"], 1, 0.5, 0) end
     GameTooltip:Show()
 end
 
@@ -248,13 +249,13 @@ function UI.UpdateNext()
         nb.time:SetText("")
         nb.mark:SetText("")
         nb:SetAlpha(0.4)
-        frame.nextText:SetText("Rien à faire")
+        frame.nextText:SetText(L["Nothing to do"])
         frame.nextText:SetTextColor(0.6, 0.6, 0.6)
     end
 end
 
 function UI.SkipPlayer()
-    if InCombat() then ns.Out("Impossible en combat."); return end
+    if InCombat() then ns.Out(L["Not possible in combat."]); return end
     local members = UI.VisibleMembers()
     if not nextMember or #members == 0 then return end
     for i, m in ipairs(members) do
@@ -336,7 +337,7 @@ function UI.Layout()
     end
 
     if #rows == 0 then
-        frame.empty:SetText(#SM.known == 0 and "Aucun buff de groupe connu." or "Tous les buffs sont en place.")
+        frame.empty:SetText(#SM.known == 0 and L["No group buff known."] or L["All buffs are up."])
         frame.empty:Show()
     else
         frame.empty:Hide()
@@ -381,7 +382,7 @@ function UI.Notify()
         pcall(PlaySound, kit, "Master")
     end
     if ns.db.notifyScreen and UIErrorsFrame and UIErrorsFrame.AddMessage then
-        UIErrorsFrame:AddMessage("SmartGroupBuff : buffs à appliquer", 1, 0.82, 0)
+        UIErrorsFrame:AddMessage(L["SmartGroupBuff: buffs to apply"], 1, 0.82, 0)
     end
 end
 
@@ -436,7 +437,7 @@ end
 
 function UI.ResetPosition()
     if not frame then return end
-    if InCombat() then ns.Out("Impossible en combat."); return end
+    if InCombat() then ns.Out(L["Not possible in combat."]); return end
     RestorePosition()
     UI.Layout()
 end
@@ -564,7 +565,7 @@ function UI.Create()
     nb:SetScript("OnLeave", HideTooltip)
     frame.nextBtn = nb
 
-    frame.skip = SmallButton(frame, "Joueur suivant", 92)
+    frame.skip = SmallButton(frame, L["Next player"], 92)
     frame.skip:SetPoint("BOTTOMRIGHT", -PAD - 10, 9)
     frame.skip:SetScript("OnClick", UI.SkipPlayer)
 
@@ -625,7 +626,7 @@ function UI.ApplySettings()
 end
 
 function UI.UpdateFilterText()
-    if frame then frame.filter:SetText(ns.db.hidePresent and "Manquants" or "Tous") end
+    if frame then frame.filter:SetText(ns.db.hidePresent and L["Needed"] or L["All"]) end
 end
 
 ---------------------------------------------------------------------------

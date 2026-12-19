@@ -44,7 +44,7 @@ No spell is ever cast without your click. The addon only uses the secure buttons
 - `/sgb seuil 5`: refresh threshold in minutes
 - `/sgb help`: all commands
 
-The in-game interface is currently in French; an English translation is planned.
+Available in **English** and **French** (follows your client's language; spell names always come from the game).
 
 Full guide (French): https://github.com/warblups/SmartGroupBuff/blob/main/GUIDE.md
 
@@ -83,6 +83,8 @@ Aucun sort n'est lancé sans votre clic. L'addon utilise uniquement les boutons 
 - `/sgb config` : options
 - `/sgb seuil 5` : seuil de renouvellement en minutes
 - `/sgb help` : toutes les commandes
+
+Disponible en **français** et en **anglais** (selon la langue du client ; les noms de sorts viennent toujours du jeu).
 
 Guide complet : https://github.com/warblups/SmartGroupBuff/blob/main/GUIDE.md
 
