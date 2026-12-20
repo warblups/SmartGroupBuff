@@ -97,6 +97,11 @@ if locale == "frFR" then
             "Bénédictions (et Amplification/Atténuation) : toutes s'affichent, la première de la liste pour la classe compte, les autres sont des options grises. Clic droit = version de groupe.",
         ["Open the options"] = "Ouvrir les options",
         ["Yourself only"] = "Vous uniquement",
+        ["Show the minimap button"] = "Afficher le bouton de la minimap",
+        ["Minimap button"] = "Bouton de la minimap",
+        ["Left-click: buff window"] = "Clic gauche : fenêtre des buffs",
+        ["Right-click: options"] = "Clic droit : options",
+        ["Drag: move this button"] = "Glisser : déplacer ce bouton",
 
         -- Interface
         ["To refresh"] = "À renouveler",

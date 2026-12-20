@@ -26,6 +26,8 @@ local DEFAULTS = {
     notifySound = true,  -- sound when the window pops up
     notifyScreen = true, -- on-screen message when the window pops up
     notifyChat = true,   -- cast results in the chat
+    minimapButton = true, -- show the minimap button
+    minimapAngle = 220,   -- its position around the minimap, in degrees
     width = 240,
     point = nil,         -- { point, relativePoint, x, y }
     buffs = {},
@@ -139,6 +141,7 @@ end
 function Config.Changed()
     Config.Invalidate()
     if ns.Interface and ns.Interface.ApplySettings then ns.Interface.ApplySettings() end
+    if ns.MinimapButton then ns.MinimapButton.Update() end
     if ns.BuffScanner then ns.BuffScanner.ScheduleDeadline() end
     ns.Fire("BUFF_STATES_CHANGED")
     if ns.Options and ns.Options.Refresh then ns.Options.Refresh() end
@@ -172,6 +175,7 @@ for _, t in ipairs({
     { "autohide", "autoHide", L["Automatic hide"] },
     { "solo", "showSolo", L["Solo mode"] },
     { "lock", "locked", L["Position locked"] },
+    { "minimap", "minimapButton", L["Minimap button"] },
 }) do
     local cmd, key, label, frCmd = t[1], t[2], t[3], t[4]
     ns.AddCommand(cmd, "- " .. label:lower() .. " (on/off)", function()
@@ -226,7 +230,8 @@ local WIN_W, WIN_H = 640, 580
 local ROW_H = 26
 local CLASS_ABBR = ns.CLASS_ABBR
 
-local win
+local win   -- standalone window (title bar, close button)
+local body  -- the options themselves: in win, or in the game's AddOns settings page
 local rows = {}
 local widgets = {} -- general controls, refreshed by Options.Refresh
 
@@ -440,7 +445,7 @@ local function PaintRow(r, b)
 end
 
 function Options.Refresh()
-    if not win or not win:IsShown() then return end
+    if not body or not body:IsVisible() then return end
     local db = ns.db
     for key, c in pairs(widgets.checks) do c:SetChecked(db[key] and true or false) end
     widgets.threshold.value:SetText(string.format("%g min", db.threshold / 60))
@@ -482,7 +487,11 @@ function Options.Create()
         })
     end
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "SmartGroupBuffOptions") end
-    win:SetScript("OnShow", Options.Refresh)
+
+    body = CreateFrame("Frame", nil, win)
+    body:SetSize(WIN_W, WIN_H)
+    body:SetPoint("TOPLEFT")
+    body:SetScript("OnShow", Options.Refresh)
 
     local title = Font(win, "GameFontNormal")
     title:SetPoint("TOP", 0, -14)
@@ -493,7 +502,7 @@ function Options.Create()
     close:SetScript("OnClick", function() win:Hide() end)
 
     -- General settings: two columns of checkboxes.
-    local general = Font(win, "GameFontNormalSmall")
+    local general = Font(body, "GameFontNormalSmall")
     general:SetPoint("TOPLEFT", 18, -40)
     general:SetText(L["General"])
 
@@ -509,11 +518,12 @@ function Options.Create()
         { "notifySound", L["Sound when the window opens"] },
         { "notifyScreen", L["On-screen message when the window opens"] },
         { "notifyChat", L["Spell results in the chat"] },
+        { "minimapButton", L["Show the minimap button"] },
     }
     for col, list in ipairs({ left, right }) do
         for i, t in ipairs(list) do
             local key = t[1]
-            local c = CheckBox(win, t[2])
+            local c = CheckBox(body, t[2])
             c:SetPoint("TOPLEFT", col == 1 and 16 or 330, -54 - (i - 1) * 22)
             c:SetScript("OnClick", function(self)
                 ns.db[key] = self:GetChecked() and true or false
@@ -523,8 +533,8 @@ function Options.Create()
         end
     end
 
-    local th = Stepper(win, L["Refresh below"], 210)
-    th:SetPoint("TOPLEFT", 334, -54 - 3 * 22 - 4)
+    local th = Stepper(body, L["Refresh below"], 210)
+    th:SetPoint("TOPLEFT", 334, -54 - 4 * 22 - 2)
     th.minus:SetScript("OnClick", function()
         ns.db.threshold = math.max(0, ns.db.threshold - 60); Config.Changed()
     end)
@@ -534,8 +544,8 @@ function Options.Create()
     Tooltip(th, L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."])
     widgets.threshold = th
 
-    local sc = Stepper(win, L["Window size"], 210)
-    sc:SetPoint("TOPLEFT", th, "BOTTOMLEFT", 0, -4)
+    local sc = Stepper(body, L["Window size"], 210)
+    sc:SetPoint("TOPLEFT", th, "BOTTOMLEFT", 0, -2)
     sc.minus:SetScript("OnClick", function()
         ns.db.scale = math.max(0.6, ns.db.scale - 0.1); Config.Changed()
     end)
@@ -544,7 +554,7 @@ function Options.Create()
     end)
     widgets.scale = sc
 
-    local reset = Button(win, L["Recenter the window"], 140, 20)
+    local reset = Button(body, L["Recenter the window"], 140, 20)
     reset:SetPoint("TOPLEFT", 20, -54 - 5 * 22 - 4)
     reset:SetScript("OnClick", function()
         ns.db.point = nil
@@ -553,55 +563,89 @@ function Options.Create()
     end)
 
     -- Buff list.
-    local header = Font(win, "GameFontNormalSmall")
+    local header = Font(body, "GameFontNormalSmall")
     header:SetPoint("TOPLEFT", 18, -200)
     header:SetText(L["Your buffs (order = priority)"])
     for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 206, L["Order"] }, { 258, L["Rank (left-click)"] },
         { 386, L["Classes that receive it"] } }) do
-        local fs = Font(win, "GameFontDisableSmall")
+        local fs = Font(body, "GameFontDisableSmall")
         fs:SetPoint("TOPLEFT", 16 + c[1], -216)
         fs:SetText(c[2])
     end
 
-    win.list = CreateFrame("Frame", nil, win)
+    win.list = CreateFrame("Frame", nil, body)
     win.list:SetPoint("TOPLEFT", 16, -232)
     win.list:SetSize(WIN_W - 32, WIN_H - 280)
 
-    win.none = Font(win, "GameFontDisable")
+    win.none = Font(body, "GameFontDisable")
     win.none:SetPoint("TOP", win.list, "TOP", 0, -20)
     win.none:SetText(L["No group buff known for this character."])
 
-    local note = Font(win, "GameFontDisableSmall")
+    local note = Font(body, "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 18, 16)
     note:SetPoint("BOTTOMRIGHT", -18, 16)
     note:SetJustifyH("LEFT")
     note:SetText(L["Blessings (and Amplify/Dampen Magic): all are shown, the first one in the list for the class counts, the others are grey alternatives. Right-click = group version."])
 end
 
-function Options.Toggle()
-    if not win then Options.Create() end
-    if win:IsShown() then win:Hide() else win:Show() end
+-- Put the options back into the standalone window.
+local function DockInWindow()
+    if not body or body:GetParent() == win then return end
+    body:SetParent(win)
+    body:SetScale(1)
+    body:ClearAllPoints()
+    body:SetPoint("TOPLEFT")
+    body:Show()
 end
 
--- Entry in the game's AddOns settings list, opening this window.
+function Options.Toggle()
+    if not win then Options.Create() end
+    if win:IsShown() then
+        win:Hide()
+    else
+        DockInWindow()
+        win:Show()
+    end
+end
+
+-- The same options inside the game's settings (Options > AddOns >
+-- SmartGroupBuff): the options frame is moved into that page while it is
+-- shown, scaled down if the page is smaller, and moved back afterwards.
+local settingsCategory
 ns.On("LOGIN", function()
     if not (Settings and type(Settings.RegisterCanvasLayoutCategory) == "function"
         and type(Settings.RegisterAddOnCategory) == "function") then
         return
     end
     local panel = CreateFrame("Frame")
-    local t = Font(panel, "GameFontNormalLarge")
-    t:SetPoint("TOPLEFT", 16, -16)
-    t:SetText("SmartGroupBuff")
-    local b = Button(panel, L["Open the options"], 160, 24)
-    b:SetPoint("TOPLEFT", 16, -50)
-    b:SetScript("OnClick", function()
-        if SettingsPanel and SettingsPanel:IsShown() and type(HideUIPanel) == "function" then
-            pcall(HideUIPanel, SettingsPanel)
+    panel:SetScript("OnShow", function(self)
+        Options.Create()
+        if win:IsShown() then win:Hide() end
+        body:SetParent(self)
+        local w, h = self:GetWidth(), self:GetHeight()
+        local scale = 1
+        if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then
+            scale = math.min(1, w / WIN_W, h / (WIN_H - 30))
         end
-        if not win then Options.Create() end
-        win:Show()
+        body:SetScale(scale)
+        body:ClearAllPoints()
+        body:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 30) -- skip the empty title area
+        body:Show()
+        Options.Refresh()
     end)
+    panel:SetScript("OnHide", DockInWindow)
     local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, "SmartGroupBuff")
-    if ok and category then pcall(Settings.RegisterAddOnCategory, category) end
+    if ok and category then
+        settingsCategory = category
+        pcall(Settings.RegisterAddOnCategory, category)
+    end
 end)
+
+-- Open the game's settings on this addon's page; false if unavailable.
+function Options.OpenSettings()
+    if settingsCategory and Settings and type(Settings.OpenToCategory) == "function" then
+        local id = type(settingsCategory.GetID) == "function" and settingsCategory:GetID() or settingsCategory.ID
+        if id ~= nil and pcall(Settings.OpenToCategory, id) then return true end
+    end
+    return false
+end

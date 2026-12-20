@@ -50,7 +50,8 @@ Independent Lua modules (names fixed by the spec), all loaded via the addon's `.
 | `SpellManager.lua` | Which buff spells the player knows, ranks, group vs. single-target variants |
 | `ActionManager.lua` | Click handling and secure casting; re-checks unit still in group and buff still needed before casting; "next missing buff" / "next player" actions |
 | `Interface.lua` | Movable, resizable floating window: name, class colour, buff icon, state, duration, tooltips, group progress indicator |
-| `Config.lua` | Options UI and SavedVariables (enabled buffs, buff↔class mapping, rank selection, priority order, show present vs. missing only, notifications, window size/position) |
+| `Minimap.lua` | Minimap button, no library (0.6.0): left = window, right = options, drag = angle (`db.minimapAngle`), `db.minimapButton` / `/sgb minimap`; icon `Media/icon.tga` (64×64 TGA from `docs/logo.png`) |
+| `Config.lua` | Options UI and SavedVariables (enabled buffs, buff↔class mapping, rank selection, priority order, show present vs. missing only, notifications, window size/position). The options frame `body` lives in the standalone window and is reparented into the Settings > AddOns canvas page while that page is shown (0.6.0). |
 | `Database.lua` | Static data: buff definitions, spell IDs/names per rank, which classes each buff applies to |
 
 Data flows one way: events → `GroupManager`/`BuffScanner` update state → `Interface` redraws; `ActionManager` reads that state and `Database`/`SpellManager` to configure click actions. Buffs that don't apply to a character's class must not be displayed.

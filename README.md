@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.5.1 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.6.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -61,13 +61,14 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 | Commande | Effet |
 |---|---|
 | `/sgb` | Affiche ou masque la fenêtre |
-| `/sgb config` | Ouvre les options |
+| `/sgb config` | Ouvre les options (aussi dans Options du jeu > AddOns > SmartGroupBuff, ou clic droit sur le bouton de la minimap) |
 | `/sgb seuil 5` (ou `threshold`) | La fenêtre réapparaît quand un buff passe sous 5 minutes |
 | `/sgb manquants` (ou `missing`) | Affiche seulement les buffs à appliquer / tous les buffs |
 | `/sgb popup` | Active / désactive l'ouverture automatique |
 | `/sgb autohide` | Active / désactive la fermeture automatique |
 | `/sgb solo` | Suit aussi vos propres buffs quand vous n'êtes pas groupé |
 | `/sgb lock` | Verrouille / déverrouille la position de la fenêtre |
+| `/sgb minimap` | Affiche / masque le bouton de la minimap (clic gauche : fenêtre, clic droit : options, glisser : déplacer) |
 | `/sgb buff [clé]` | Liste vos buffs, ou active/désactive un buff (ex. `/sgb buff THORNS`) |
 | `/sgb reset` | Replace la fenêtre au centre de l'écran |
 | `/sgb debug` | Active / désactive un journal de débogage (pour les rapports de bug) |
@@ -97,6 +98,7 @@ Code Lua modulaire, sans dépendance :
 | `BuffScanner.lua` | Lecture des auras, états des buffs, seuil de renouvellement |
 | `ActionManager.lua` | Boutons sécurisés, vérifications avant clic, résultat des sorts |
 | `Interface.lua` | Fenêtre principale |
+| `Minimap.lua` | Bouton de la minimap (icône dans `Media/icon.tga`) |
 | `Config.lua` | Réglages (SavedVariables `SmartGroupBuffDB`) et panneau d'options |
 
 Les fichiers de l'addon sont à la racine du dépôt : pour développer, liez (jonction / lien symbolique) le dépôt sous le nom `SmartGroupBuff` dans le dossier `AddOns`.
