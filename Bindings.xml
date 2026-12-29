@@ -1,0 +1,5 @@
+<Bindings>
+    <!-- Names are set in ActionManager.lua (BINDING_HEADER_/BINDING_NAME_ globals). -->
+    <Binding name="CLICK SmartGroupBuffKeyButton:LeftButton" header="SMARTGROUPBUFF" category="ADDONS"/>
+    <Binding name="CLICK SmartGroupBuffKeyButton:RightButton" category="ADDONS"/>
+</Bindings>

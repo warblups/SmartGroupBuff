@@ -4,6 +4,9 @@
 --   "GROUP_LEFT"      ()                 player is solo again
 --   "MEMBERS_ADDED"   (list of members)  new members since last roster
 --   "ROSTER_CHANGED"  (members)          any roster rebuild
+-- Pets (hunter/warlock) follow their owner in the list, as members with
+-- isPet = true, owner = owner member and the pseudo-class "PET"
+-- (option db.trackPets, default on).
 
 local _, ns = ...
 
@@ -68,6 +71,25 @@ function GM.ReadMember(unit)
     return m
 end
 
+-- Pet unit token of an owner token ("player" -> "pet", "party2" -> "partypet2").
+local function PetUnit(unit)
+    if unit == "player" then return "pet" end
+    local kind, n = unit:match("^(%a+)(%d+)$")
+    if kind == "party" or kind == "raid" then return kind .. "pet" .. n end
+end
+
+function GM.ReadPet(owner)
+    local unit = PetUnit(owner.unit)
+    if not unit or not UnitExists(unit) then return nil end
+    local m = { unit = unit, isPet = true, owner = owner, classFile = ns.Database.PET }
+    m.name = UnitName(unit)
+    m.guid = type(UnitGUID) == "function" and UnitGUID(unit) or nil
+    m.subgroup = owner.subgroup
+    -- Stable while the owner is in the group (a resummoned pet keeps it).
+    m.key = "pet:" .. owner.key
+    return m
+end
+
 function GM.Describe(m)
     return string.format("%s = %s [%s] guid=%s co=%s mort=%s visible=%s",
         m.unit, ns.Str(m.name), ns.Str(m.classFile), ns.Str(m.guid),
@@ -86,10 +108,12 @@ function GM.Rebuild()
             local ok, _, _, subgroup = pcall(GetRaidRosterInfo, idx)
             m.subgroup = ok and ns.Val(subgroup) or nil
         end
-        if m then
-            members[#members + 1] = m
-            newKeys[m.key] = true
-            if not knownKeys[m.key] then added[#added + 1] = m end
+        local list = { m }
+        if m and ns.db and ns.db.trackPets ~= false then list[2] = GM.ReadPet(m) end
+        for _, x in ipairs(list) do
+            members[#members + 1] = x
+            newKeys[x.key] = true
+            if not knownKeys[x.key] then added[#added + 1] = x end
         end
     end
     GM.members = members
@@ -116,3 +140,5 @@ ns.RegisterEvent("GROUP_JOINED", RequestRebuild)
 ns.RegisterEvent("GROUP_LEFT", RequestRebuild)
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", RequestRebuild)
 ns.RegisterEvent("UNIT_CONNECTION", RequestRebuild)
+-- A pet was summoned, dismissed or died (unit = its owner).
+ns.RegisterEvent("UNIT_PET", RequestRebuild)

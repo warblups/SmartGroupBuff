@@ -15,11 +15,11 @@ ns.locale = locale
 
 -- Class abbreviations (options window, class toggles).
 ns.CLASS_ABBR = { WARRIOR = "Wa", PALADIN = "Pa", HUNTER = "Hu", ROGUE = "Ro", PRIEST = "Pr",
-    SHAMAN = "Sh", MAGE = "Ma", WARLOCK = "Wl", DRUID = "Dr" }
+    SHAMAN = "Sh", MAGE = "Ma", WARLOCK = "Wl", DRUID = "Dr", PET = "Pe" }
 
 if locale == "frFR" then
     ns.CLASS_ABBR = { WARRIOR = "Gu", PALADIN = "Pa", HUNTER = "Ch", ROGUE = "Vo", PRIEST = "Pr",
-        SHAMAN = "Sh", MAGE = "Ma", WARLOCK = "Dé", DRUID = "Dr" }
+        SHAMAN = "Sh", MAGE = "Ma", WARLOCK = "Dé", DRUID = "Dr", PET = "Fa" }
 
     local T = {
         -- Core
@@ -39,6 +39,12 @@ if locale == "frFR" then
         ["%s already active on %s"] = "%s déjà actif sur %s",
         ["group"] = "groupe",
         ["Failed"] = "Échec",
+        ["No reagent: %s"] = "Plus de composant : %s",
+        ["Cast the next missing buff"] = "Lancer le prochain buff manquant",
+        ["Cast the next missing buff (group version)"] = "Lancer le prochain buff manquant (version de groupe)",
+
+        -- SpellManager
+        ["Reagent low: %s x%d"] = "Composant bientôt épuisé : %s x%d",
 
         -- Config: commands
         ["- open the options"] = "- ouvre les options",
@@ -102,6 +108,36 @@ if locale == "frFR" then
         ["Left-click: buff window"] = "Clic gauche : fenêtre des buffs",
         ["Right-click: options"] = "Clic droit : options",
         ["Drag: move this button"] = "Glisser : déplacer ce bouton",
+        ["Pets"] = "Familiers",
+        ["Show pets (hunter, warlock)"] = "Afficher les familiers (chasseur, démoniste)",
+        ["Warn when a reagent runs low"] = "Avertir quand un composant s'épuise",
+        ["Group version from"] = "Version de groupe dès",
+        ["Buffs"] = "Buffs",
+        ["Window"] = "Fenêtre",
+        ["Chat messages"] = "Messages dans le chat",
+        ["Remaining time on the icons"] = "Temps restant sur les icônes",
+        ["Red tint when out of range"] = "Teinte rouge hors de portée",
+        ["Progress bar"] = "Barre de progression",
+        ["\"Next buff\" bar at the bottom"] = "Barre « prochain buff » en bas",
+        ["The key binding keeps working when the bar is hidden."] = "Le raccourci clavier marche toujours quand la barre est masquée.",
+        ["Tooltips on the icons"] = "Infobulles sur les icônes",
+        ["Explain cancelled clicks"] = "Expliquer les clics annulés",
+        ["E.g. \"Mark of the Wild already active on X\". The check itself always happens."] =
+            "Ex. « Marque du fauve déjà actif sur X ». La vérification a toujours lieu.",
+        ["Message at login"] = "Message à la connexion",
+        ["Reagent warning at"] = "Alerte composants à",
+        ["Chat warning and red count when this many reagents or fewer are left."] =
+            "Message dans le chat et nombre en rouge quand il reste ce nombre de composants ou moins.",
+        ["No automatic popup while mounted"] = "Pas d'ouverture automatique en monture",
+        ["... nor on a flight path"] = "... ni en vol (taxi)",
+        ["... nor in a city or an inn"] = "... ni en ville ou à l'auberge",
+        ["never"] = "jamais",
+        ["The \"next buff\" button and key cast the group version (Gift of the Wild, Prayer of Fortitude, greater blessings...) when at least this many players in range need it. 0 = never."] =
+            "Le bouton et le raccourci « prochain buff » lancent la version de groupe (Don du fauve, Prière de robustesse, bénédictions supérieures…) quand au moins ce nombre de joueurs à portée en a besoin. 0 = jamais.",
+        ["<n> - \"next buff\" casts the group version from n players needing it (0 = never)"] =
+            "<n> - « prochain buff » lance la version de groupe dès n joueurs concernés (0 = jamais)",
+        ["Group version from: %d players. Usage: /sgb group 3"] = "Version de groupe dès : %d joueurs. Usage : /sgb groupe 3",
+        ["Group version from: %d players."] = "Version de groupe dès : %d joueurs.",
 
         -- Interface
         ["To refresh"] = "À renouveler",
@@ -120,6 +156,7 @@ if locale == "frFR" then
         ["In combat: updated after combat"] = "En combat : mise à jour après le combat",
         ["Nothing to do"] = "Rien à faire",
         ["Not possible in combat."] = "Impossible en combat.",
+        ["Window locked: /sgb lock to unlock it."] = "Fenêtre verrouillée : /sgb lock pour la déverrouiller.",
         ["No group buff known."] = "Aucun buff de groupe connu.",
         ["All buffs are up."] = "Tous les buffs sont en place.",
         ["Not in a group. Enable \"Also work when solo\" in the options (/sgb solo)."] =
@@ -128,6 +165,13 @@ if locale == "frFR" then
         ["Next player"] = "Joueur suivant",
         ["Needed"] = "Manquants",
         ["All"] = "Tous",
+        ["Pet of %s"] = "Familier de %s",
+        ["%s +%d (group)"] = "%s +%d (groupe)",
+        ["Click: %s (%d players need it)"] = "Clic : %s (%d joueurs concernés)",
+        ["Reagent: %s x%d"] = "Composant : %s x%d",
+        ["Key: %s"] = "Raccourci : %s",
+        ["Tip: bind a key in Options > Keybindings > AddOns"] =
+            "Astuce : assignez une touche dans Options > Raccourcis > AddOns",
     }
     for k, v in pairs(T) do rawset(L, k, v) end
 end

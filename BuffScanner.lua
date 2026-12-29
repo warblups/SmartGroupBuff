@@ -19,6 +19,14 @@ ns.BuffScanner = BS
 BS.units = {}   -- unit -> { auras = { buffKey -> info }, instances = { id -> true }, secret = bool }
 BS.byUnit = {}  -- unit -> member
 local playerUnit = "player" -- the player's own token in the roster (raidN in a raid)
+local playerPetUnit = "pet" -- the player's pet token in the roster (raidpetN in a raid)
+
+-- Roster token for an event unit ("player"/"pet" may be raidN/raidpetN).
+local function RosterUnit(unit)
+    if unit == "player" then return playerUnit end
+    if unit == "pet" then return playerPetUnit end
+    return unit
+end
 local INF = math.huge
 
 ---------------------------------------------------------------------------
@@ -161,7 +169,8 @@ end
 -- "ok", "dead", "offline" or "gone"
 function BS.MemberStatus(m)
     if Call(UnitExists, m.unit) ~= true then return "gone" end
-    if Call(UnitIsConnected, m.unit) == false then return "offline" end
+    -- A pet's connection is its owner's.
+    if Call(UnitIsConnected, m.isPet and m.owner and m.owner.unit or m.unit) == false then return "offline" end
     if Call(UnitIsDeadOrGhost, m.unit) == true then return "dead" end
     return "ok"
 end
@@ -309,6 +318,28 @@ function BS.FindNext(members, startKey)
     end
 end
 
+-- Members (pets excluded) that a group cast of b on m would reach, that are
+-- usable, in range and need b (b counts for them): the count, used to pick
+-- the group variant for the "next buff" action.
+function BS.GroupCount(m, b, members)
+    local scope = DB.GroupScope(b)
+    local n = 0
+    for _, x in ipairs(members or GM.members) do
+        local reached
+        if scope == "class" then
+            reached = not x.isPet and Val(x.classFile) ~= nil and Val(x.classFile) == Val(m.classFile)
+        else
+            reached = not x.isPet and (x.subgroup or 0) == (m.subgroup or 0)
+        end
+        if reached and BS.MemberStatus(x) == "ok" and BS.InRange(x) then
+            for _, xb in ipairs(BS.BuffsFor(x)) do
+                if xb == b and NeedsAction(BS.GetState(x, b)) then n = n + 1; break end
+            end
+        end
+    end
+    return n
+end
+
 ---------------------------------------------------------------------------
 -- Change notification and threshold timer
 ---------------------------------------------------------------------------
@@ -356,10 +387,11 @@ end
 ns.On("ROSTER_CHANGED", function(members)
     for k in pairs(BS.byUnit) do BS.byUnit[k] = nil end
     for k in pairs(BS.units) do BS.units[k] = nil end
-    playerUnit = "player"
+    playerUnit, playerPetUnit = "player", "pet"
     for _, m in ipairs(members) do
         BS.byUnit[m.unit] = m
         if m.isPlayer then playerUnit = m.unit end
+        if m.isPet and m.owner and m.owner.isPlayer then playerPetUnit = m.unit end
     end
     BS.ScanAll()
 end)
@@ -368,7 +400,7 @@ ns.On("SPELLS_UPDATED", BS.ScanAll)
 
 ns.RegisterEvent("UNIT_AURA", function(_, unit, info)
     if IsSecret(unit) or type(unit) ~= "string" then return end
-    if unit == "player" then unit = playerUnit end
+    unit = RosterUnit(unit)
     if not BS.byUnit[unit] then return end
     if NeedsRescan(unit, info) then
         BS.ScanUnit(unit)
@@ -378,3 +410,25 @@ end)
 
 -- Auras may have been hidden during combat: read everything again.
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", BS.ScanAll)
+
+-- Death / resurrection: a dead member is skipped, so coming back to life
+-- must trigger a new evaluation (no aura event when nothing changes then).
+ns.RegisterEvent("PLAYER_ALIVE", BS.ScanAll)
+ns.RegisterEvent("PLAYER_UNGHOST", BS.ScanAll)
+
+-- Other members: UNIT_HEALTH, filtered to an actual dead <-> alive change
+-- (cheap check, the event fires often in combat).
+local deadState = {}
+ns.RegisterEvent("UNIT_HEALTH", function(_, unit)
+    if IsSecret(unit) or type(unit) ~= "string" then return end
+    unit = RosterUnit(unit)
+    if not BS.byUnit[unit] then return end
+    local dead = Call(UnitIsDeadOrGhost, unit)
+    if dead == nil then return end
+    if deadState[unit] ~= nil and deadState[unit] ~= dead then
+        ns.Log("[aura] " .. unit .. (dead and " died" or " alive again"))
+        BS.ScanUnit(unit)
+        BS.Changed()
+    end
+    deadState[unit] = dead
+end)

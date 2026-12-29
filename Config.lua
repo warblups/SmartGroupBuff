@@ -26,6 +26,20 @@ local DEFAULTS = {
     notifySound = true,  -- sound when the window pops up
     notifyScreen = true, -- on-screen message when the window pops up
     notifyChat = true,   -- cast results in the chat
+    trackPets = true,    -- show hunter/warlock pets (after their owner)
+    reagentWarn = true,  -- chat warning when a reagent runs low
+    quietMounted = true, -- no automatic popup while mounted
+    quietTaxi = true,    -- ... on a flight path
+    quietResting = false, -- ... in a city / inn
+    groupMin = 3,
+    reagentLow = 5,      -- reagent warning threshold
+    showTimers = true,   -- remaining time on the icons
+    showRange = true,    -- red tint when out of range
+    showProgress = true, -- progress bar and count in the header
+    showNextBar = true,  -- "next buff" button + "next player" at the bottom
+    showTooltips = true, -- icon tooltips
+    explainBlocked = true, -- chat message when a click is cancelled
+    loginMessage = true, -- "vX loaded" line at login        -- "next buff" uses the group variant from this many players (0 = never)
     minimapButton = true, -- show the minimap button
     minimapAngle = 220,   -- its position around the minimap, in degrees
     width = 240,
@@ -79,6 +93,8 @@ function Config.AppliesTo(b, classFile)
     if b.self then return true end -- player's row only, filtered by BuffScanner
     classFile = Val(classFile)
     if classFile == nil then return true end
+    -- Pets: only buffs the client lets you cast on them (Database pet flag).
+    if classFile == ns.Database.PET and not b.pet then return false end
     local s = BuffSettings(b.key)
     if s and s.classes and s.classes[classFile] ~= nil then return s.classes[classFile] end
     return ns.Database.AppliesToClass(b, classFile)
@@ -138,8 +154,15 @@ function Config.Move(b, delta)
 end
 
 -- Re-evaluate everything after a settings change.
+local lastTrackPets
+ns.On("READY", function() lastTrackPets = ns.db.trackPets end)
 function Config.Changed()
     Config.Invalidate()
+    -- Pets on/off changes the roster itself.
+    if ns.db and ns.db.trackPets ~= lastTrackPets then
+        if ns.GroupManager then ns.GroupManager.RequestRebuild() end
+        lastTrackPets = ns.db.trackPets
+    end
     if ns.Interface and ns.Interface.ApplySettings then ns.Interface.ApplySettings() end
     if ns.MinimapButton then ns.MinimapButton.Update() end
     if ns.BuffScanner then ns.BuffScanner.ScheduleDeadline() end
@@ -176,6 +199,7 @@ for _, t in ipairs({
     { "solo", "showSolo", L["Solo mode"] },
     { "lock", "locked", L["Position locked"] },
     { "minimap", "minimapButton", L["Minimap button"] },
+    { "pets", "trackPets", L["Pets"], "familiers" },
 }) do
     local cmd, key, label, frCmd = t[1], t[2], t[3], t[4]
     ns.AddCommand(cmd, "- " .. label:lower() .. " (on/off)", function()
@@ -204,6 +228,17 @@ ns.AddCommand("buff", L["[key] - list your buffs / toggle a buff"], function(arg
     if not any then ns.Out(L["No known buff for this character."]) end
 end)
 
+ns.AddCommand("group", L["<n> - \"next buff\" casts the group version from n players needing it (0 = never)"], function(arg)
+    local n = tonumber(arg or "")
+    if not n or n < 0 or n > 40 then
+        ns.Out(string.format(L["Group version from: %d players. Usage: /sgb group 3"], ns.db.groupMin))
+        return
+    end
+    ns.db.groupMin = math.floor(n)
+    ns.Out(string.format(L["Group version from: %d players."], ns.db.groupMin))
+    Config.Changed()
+end, "groupe")
+
 ns.AddCommand("debug", L["- debug log in the SavedVariables (on/off)"], function()
     ns.db.debug = not ns.db.debug
     if not ns.db.debug then ns.db.log = nil end
@@ -226,7 +261,7 @@ end)
 local Options = {}
 ns.Options = Options
 
-local WIN_W, WIN_H = 640, 580
+local WIN_W, WIN_H = 640, 540
 local ROW_H = 26
 local CLASS_ABBR = ns.CLASS_ABBR
 
@@ -242,10 +277,12 @@ local function Font(parent, template, size)
 end
 
 local function ClassName(c)
+    if c == ns.Database.PET then return L["Pets"] end
     return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c]) or c
 end
 
 local function ClassColor(c)
+    if c == ns.Database.PET then return 0.6, 0.85, 0.6 end
     local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
     if col then return col.r, col.g, col.b end
     return 1, 1, 1
@@ -354,7 +391,7 @@ local function CreateRow(parent, i)
 
     r.name = Font(r, "GameFontHighlightSmall")
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-    r.name:SetWidth(150)
+    r.name:SetWidth(130)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
 
@@ -430,7 +467,7 @@ local function PaintRow(r, b)
     end
     r.selfText:SetShown(b.self and true or false)
     for _, cb in ipairs(r.classes) do
-        cb:SetShown(not b.self)
+        cb:SetShown(not b.self and (cb.class ~= ns.Database.PET or b.pet))
         local on = Config.AppliesTo(b, cb.class)
         local cr, cg, cbb = ClassColor(cb.class)
         if on then
@@ -448,8 +485,7 @@ function Options.Refresh()
     if not body or not body:IsVisible() then return end
     local db = ns.db
     for key, c in pairs(widgets.checks) do c:SetChecked(db[key] and true or false) end
-    widgets.threshold.value:SetText(string.format("%g min", db.threshold / 60))
-    widgets.scale.value:SetText(string.format("%d%%", math.floor(db.scale * 100 + 0.5)))
+    for key, st in pairs(widgets.steppers) do st.value:SetText(st.fmt(db[key])) end
 
     local list = Config.OrderedKnown()
     for i, b in ipairs(list) do
@@ -501,91 +537,138 @@ function Options.Create()
     close:SetPoint("TOPRIGHT", -12, -10)
     close:SetScript("OnClick", function() win:Hide() end)
 
-    -- General settings: two columns of checkboxes.
-    local general = Font(body, "GameFontNormalSmall")
-    general:SetPoint("TOPLEFT", 18, -40)
-    general:SetText(L["General"])
+    -- Tabs: "General" and "Buffs".
+    local pages, tabs = {}, {}
+    local function SelectTab(name)
+        Options.tab = name
+        for n, pg in pairs(pages) do pg:SetShown(n == name) end
+        for n, t in pairs(tabs) do t:SetAlpha(n == name and 1 or 0.6) end
+        Options.Refresh()
+    end
+    for i, t in ipairs({ { "general", L["General"] }, { "buffs", L["Buffs"] } }) do
+        local name = t[1]
+        local pg = CreateFrame("Frame", nil, body)
+        pg:SetPoint("TOPLEFT", 0, -62)
+        pg:SetSize(WIN_W, WIN_H - 62)
+        pages[name] = pg
+        local tb = Button(body, t[2], 110, 22)
+        tb:SetPoint("TOPLEFT", 18 + (i - 1) * 114, -34)
+        tb:SetScript("OnClick", function() SelectTab(name) end)
+        tabs[name] = tb
+    end
+    Options.SelectTab = SelectTab
+    local gen, buffs = pages.general, pages.buffs
 
+    -- General page: sections of checkboxes in two columns, then steppers.
     widgets.checks = {}
-    local left = {
-        { "hidePresent", L["Only show buffs to apply"] },
-        { "autoPopup", L["Open the window automatically"] },
-        { "autoHide", L["Close the window when everyone is buffed"] },
-        { "showSolo", L["Also work when solo (not in a group)"] },
-        { "locked", L["Lock the window position"] },
-    }
-    local right = {
-        { "notifySound", L["Sound when the window opens"] },
-        { "notifyScreen", L["On-screen message when the window opens"] },
-        { "notifyChat", L["Spell results in the chat"] },
-        { "minimapButton", L["Show the minimap button"] },
-    }
-    for col, list in ipairs({ left, right }) do
-        for i, t in ipairs(list) do
+    local function Section(x, y, title, items)
+        local fs = Font(gen, "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", x + 2, y)
+        fs:SetText(title)
+        y = y - 16
+        for _, t in ipairs(items) do
             local key = t[1]
-            local c = CheckBox(body, t[2])
-            c:SetPoint("TOPLEFT", col == 1 and 16 or 330, -54 - (i - 1) * 22)
+            local c = CheckBox(gen, t[2])
+            c:SetPoint("TOPLEFT", x, y)
             c:SetScript("OnClick", function(self)
                 ns.db[key] = self:GetChecked() and true or false
                 Config.Changed()
             end)
+            if t[3] then Tooltip(c, t[3]) end
             widgets.checks[key] = c
+            y = y - 22
         end
+        return y - 10
     end
+    local y = Section(16, 0, L["Window"], {
+        { "hidePresent", L["Only show buffs to apply"] },
+        { "showSolo", L["Also work when solo (not in a group)"] },
+        { "trackPets", L["Show pets (hunter, warlock)"] },
+        { "showTimers", L["Remaining time on the icons"] },
+        { "showRange", L["Red tint when out of range"] },
+        { "showProgress", L["Progress bar"] },
+        { "showNextBar", L["\"Next buff\" bar at the bottom"],
+            L["The key binding keeps working when the bar is hidden."] },
+        { "showTooltips", L["Tooltips on the icons"] },
+        { "locked", L["Lock the window position"] },
+        { "minimapButton", L["Show the minimap button"] },
+    })
+    Section(16, y, L["Chat messages"], {
+        { "notifyChat", L["Spell results in the chat"] },
+        { "explainBlocked", L["Explain cancelled clicks"],
+            L["E.g. \"Mark of the Wild already active on X\". The check itself always happens."] },
+        { "reagentWarn", L["Warn when a reagent runs low"] },
+        { "loginMessage", L["Message at login"] },
+    })
+    y = Section(330, 0, L["Automatic popup"], {
+        { "autoPopup", L["Open the window automatically"] },
+        { "autoHide", L["Close the window when everyone is buffed"] },
+        { "notifySound", L["Sound when the window opens"] },
+        { "notifyScreen", L["On-screen message when the window opens"] },
+        { "quietMounted", L["No automatic popup while mounted"] },
+        { "quietTaxi", L["... nor on a flight path"] },
+        { "quietResting", L["... nor in a city or an inn"] },
+    })
 
-    local th = Stepper(body, L["Refresh below"], 210)
-    th:SetPoint("TOPLEFT", 334, -54 - 4 * 22 - 2)
-    th.minus:SetScript("OnClick", function()
-        ns.db.threshold = math.max(0, ns.db.threshold - 60); Config.Changed()
-    end)
-    th.plus:SetScript("OnClick", function()
-        ns.db.threshold = math.min(3600, ns.db.threshold + 60); Config.Changed()
-    end)
-    Tooltip(th, L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."])
-    widgets.threshold = th
+    local function Step(label, tip, key, step, min, max, fmt)
+        local st = Stepper(gen, label, 250)
+        st:SetPoint("TOPLEFT", 334, y)
+        y = y - 24
+        st.minus:SetScript("OnClick", function()
+            ns.db[key] = math.max(min, ns.db[key] - step); Config.Changed()
+        end)
+        st.plus:SetScript("OnClick", function()
+            ns.db[key] = math.min(max, ns.db[key] + step); Config.Changed()
+        end)
+        if tip then Tooltip(st, tip) end
+        st.fmt = fmt
+        widgets.steppers[key] = st
+        return st
+    end
+    widgets.steppers = {}
+    Step(L["Refresh below"], L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."],
+        "threshold", 60, 0, 3600, function(v) return string.format("%g min", v / 60) end)
+    Step(L["Group version from"], L["The \"next buff\" button and key cast the group version (Gift of the Wild, Prayer of Fortitude, greater blessings...) when at least this many players in range need it. 0 = never."],
+        "groupMin", 1, 0, 40, function(v) return v > 0 and tostring(v) or L["never"] end)
+    Step(L["Reagent warning at"], L["Chat warning and red count when this many reagents or fewer are left."],
+        "reagentLow", 1, 0, 100, tostring)
+    Step(L["Window size"], nil, "scale", 0.1, 0.6, 1.6,
+        function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 
-    local sc = Stepper(body, L["Window size"], 210)
-    sc:SetPoint("TOPLEFT", th, "BOTTOMLEFT", 0, -2)
-    sc.minus:SetScript("OnClick", function()
-        ns.db.scale = math.max(0.6, ns.db.scale - 0.1); Config.Changed()
-    end)
-    sc.plus:SetScript("OnClick", function()
-        ns.db.scale = math.min(1.6, ns.db.scale + 0.1); Config.Changed()
-    end)
-    widgets.scale = sc
-
-    local reset = Button(body, L["Recenter the window"], 140, 20)
-    reset:SetPoint("TOPLEFT", 20, -54 - 5 * 22 - 4)
+    local reset = Button(gen, L["Recenter the window"], 140, 20)
+    reset:SetPoint("TOPLEFT", 338, y - 4)
     reset:SetScript("OnClick", function()
         ns.db.point = nil
         ns.db.width = DEFAULTS.width
         if ns.Interface then ns.Interface.ResetPosition() end
     end)
 
-    -- Buff list.
-    local header = Font(body, "GameFontNormalSmall")
-    header:SetPoint("TOPLEFT", 18, -200)
+    -- Buffs page.
+    local header = Font(buffs, "GameFontNormalSmall")
+    header:SetPoint("TOPLEFT", 18, 0)
     header:SetText(L["Your buffs (order = priority)"])
-    for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 206, L["Order"] }, { 258, L["Rank (left-click)"] },
-        { 386, L["Classes that receive it"] } }) do
-        local fs = Font(body, "GameFontDisableSmall")
-        fs:SetPoint("TOPLEFT", 16 + c[1], -216)
+    for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 186, L["Order"] }, { 238, L["Rank (left-click)"] },
+        { 366, L["Classes that receive it"] } }) do
+        local fs = Font(buffs, "GameFontDisableSmall")
+        fs:SetPoint("TOPLEFT", 16 + c[1], -16)
         fs:SetText(c[2])
     end
 
-    win.list = CreateFrame("Frame", nil, body)
-    win.list:SetPoint("TOPLEFT", 16, -232)
-    win.list:SetSize(WIN_W - 32, WIN_H - 280)
+    win.list = CreateFrame("Frame", nil, buffs)
+    win.list:SetPoint("TOPLEFT", 16, -32)
+    win.list:SetSize(WIN_W - 32, WIN_H - 62 - 32 - 40)
 
-    win.none = Font(body, "GameFontDisable")
+    win.none = Font(buffs, "GameFontDisable")
     win.none:SetPoint("TOP", win.list, "TOP", 0, -20)
     win.none:SetText(L["No group buff known for this character."])
 
-    local note = Font(body, "GameFontDisableSmall")
+    local note = Font(buffs, "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 18, 16)
     note:SetPoint("BOTTOMRIGHT", -18, 16)
     note:SetJustifyH("LEFT")
     note:SetText(L["Blessings (and Amplify/Dampen Magic): all are shown, the first one in the list for the class counts, the others are grey alternatives. Right-click = group version."])
+
+    SelectTab(Options.tab or "general")
 end
 
 -- Put the options back into the standalone window.

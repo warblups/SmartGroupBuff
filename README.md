@@ -13,7 +13,12 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Clic gauche** : version individuelle du sort sur le joueur. **Clic droit** : version de groupe (Don du fauve, Prière de robustesse, Illumination des arcanes, bénédictions supérieures…).
 - **Reconnaît tous les rangs** d'un même sort, et les buffs posés par d'autres joueurs.
 - **Bouton « prochain buff »** qui enchaîne les buffs manquants (en priorité sur les joueurs à portée), **bouton « Joueur suivant »**, **barre de progression** du groupe.
-- **Ouverture automatique** quand un buff manque ou passe sous un seuil réglable (5 min par défaut), **fermeture automatique** quand tout est fait.
+- **Raccourci clavier « prochain buff »** (Options > Raccourcis > AddOns) : un appui = un buff, même fenêtre fermée. Deuxième raccourci pour la version de groupe.
+- **Version de groupe automatique** : le bouton et le raccourci « prochain buff » lancent Don du fauve, Prière de robustesse, une bénédiction supérieure… dès que 3 joueurs à portée (réglable) en ont besoin, sinon la version individuelle.
+- **Familiers** (chasseur, démoniste) affichés sous leur maître, pour Épines : sur Forever, les autres buffs de classe sont refusés sur les familiers (« Cible incorrecte », choix de Blizzard).
+- **Composants** : stock affiché dans l'infobulle, avertissement quand il reste 5 composants ou moins, clic bloqué avec un message clair quand il n'y en a plus.
+- **Ouverture automatique** quand un buff manque ou passe sous un seuil réglable (5 min par défaut), **fermeture automatique** quand tout est fait. Pas d'ouverture en monture ni en vol (et, au choix, en ville) : la fenêtre revient en douceur ensuite.
+- **Tout se désactive** : chaque fonction (temps restants, portée, barre de progression, barre « prochain buff », infobulles, messages, familiers, alertes, ouverture automatique…) a sa case dans les options.
 - **Panneau d'options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou rang fixe), ordre de priorité, notifications, taille et verrouillage de la fenêtre.
 - **Bénédictions de paladin gérées intelligemment** : toutes s'affichent, une seule compte par joueur, les autres sont des options en un clic.
 - **Léger** : aucune boucle permanente, tout est déclenché par les événements du jeu.
@@ -68,6 +73,8 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 | `/sgb autohide` | Active / désactive la fermeture automatique |
 | `/sgb solo` | Suit aussi vos propres buffs quand vous n'êtes pas groupé |
 | `/sgb lock` | Verrouille / déverrouille la position de la fenêtre |
+| `/sgb groupe 3` (ou `group`) | « Prochain buff » lance la version de groupe dès 3 joueurs concernés (0 = jamais) |
+| `/sgb familiers` (ou `pets`) | Affiche / masque les familiers |
 | `/sgb minimap` | Affiche / masque le bouton de la minimap (clic gauche : fenêtre, clic droit : options, glisser : déplacer) |
 | `/sgb buff [clé]` | Liste vos buffs, ou active/désactive un buff (ex. `/sgb buff THORNS`) |
 | `/sgb reset` | Replace la fenêtre au centre de l'écran |

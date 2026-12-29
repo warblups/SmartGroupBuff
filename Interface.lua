@@ -10,6 +10,9 @@
 -- Popup: the window opens by itself when a member/buff pair newly needs
 -- action (missing, or under the refresh threshold) and closes once
 -- everything is buffed, unless it was opened by hand (/sgb).
+-- Quiet conditions (options): no popup while mounted, on a flight path or
+-- resting (city/inn); an automatically opened window closes then, and comes
+-- back (without sound) when the condition ends.
 
 local _, ns = ...
 local L = ns.L
@@ -52,12 +55,18 @@ end
 
 local function ClassColor(classFile)
     classFile = Val(classFile)
+    if classFile == ns.Database.PET then return 0.6, 0.85, 0.6 end
     local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
     if c then return c.r, c.g, c.b end
     return 1, 1, 1
 end
 
-local function MemberName(m) return Val(m.name) or m.unit end
+local function MemberName(m)
+    local name = Val(m.name) or m.unit
+    -- Pets: "Name (Owner)" would not fit; a leading marker is enough.
+    if m.isPet then return "  > " .. name end
+    return name
+end
 
 local function MakeFont(parent, size, template)
     local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
@@ -89,11 +98,14 @@ local MEMBER_TEXT = { dead = L["Dead"], offline = L["Offline"], gone = L["Gone"]
 
 local function ShowTooltip(btn)
     local m, b = btn.sgbMember, btn.sgbBuff
-    if not (m and b and GameTooltip) then return end
+    if not (m and b and GameTooltip) or ns.db.showTooltips == false then return end
     local k = b.known or {}
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
     GameTooltip:SetText(AM.SpellLabel(b), 1, 1, 1)
     GameTooltip:AddLine(MemberName(m), ClassColor(m.classFile))
+    if m.isPet and m.owner then
+        GameTooltip:AddLine(string.format(L["Pet of %s"], Val(m.owner.name) or m.owner.unit), 0.7, 0.7, 0.7)
+    end
     local st, rem = BS.GetState(m, b)
     local s = STATE_TEXT[st] or STATE_TEXT.unknown
     local time = (rem and rem ~= INF) and (" - " .. FormatTime(rem)) or ""
@@ -114,6 +126,26 @@ local function ShowTooltip(btn)
     GameTooltip:AddLine(L["Left-click: "] .. AM.SpellLabel(b) .. RankText(k.singleRank), 0.8, 0.8, 0.8)
     if k.groupName then
         GameTooltip:AddLine(L["Right-click: "] .. k.groupName .. RankText(k.groupRank) .. L[" (group)"], 0.8, 0.8, 0.8)
+    end
+    for _, group in ipairs({ false, true }) do
+        local item, count, name = SM.Reagent(b, group)
+        if item then
+            local low = count <= SM.LowReagent()
+            GameTooltip:AddLine(string.format(L["Reagent: %s x%d"], name, count),
+                low and 1 or 0.6, low and 0.3 or 0.8, low and 0.3 or 0.6)
+        end
+    end
+    if btn == frame.nextBtn then
+        if btn.sgbGroup then
+            GameTooltip:AddLine(string.format(L["Click: %s (%d players need it)"], AM.SpellLabel(b, true),
+                select(2, AM.PreferGroup(m, b, UI.VisibleMembers())) or 0), 0.4, 1, 0.4, true)
+        end
+        local key = AM.BindingText()
+        if key then
+            GameTooltip:AddLine(string.format(L["Key: %s"], key), 0.5, 0.8, 1)
+        else
+            GameTooltip:AddLine(L["Tip: bind a key in Options > Keybindings > AddOns"], 0.5, 0.8, 1, true)
+        end
     end
     if InCombat() then GameTooltip:AddLine(L["In combat: updated after combat"], 1, 0.5, 0) end
     GameTooltip:Show()
@@ -155,6 +187,8 @@ end
 local function PaintIcon(btn, m, b, inRange, status, role)
     btn.icon:SetTexture(b.icon)
     local st, rem = BS.GetState(m, b)
+    if ns.db.showRange == false then inRange = true end
+    if ns.db.showTimers == false then rem = nil end
     if role == "alt" then
         if st == "expiring" then st = "present" end -- not ours to refresh
         if st ~= "present" then
@@ -214,7 +248,7 @@ function UI.Refresh()
     for _, fs in ipairs(rowNames) do
         if fs:IsShown() and fs.member then
             local i = Info(fs.member)
-            local dim = i.status ~= "ok" or not i.inRange
+            local dim = i.status ~= "ok" or (not i.inRange and ns.db.showRange ~= false)
             fs:SetAlpha(dim and 0.45 or 1)
         end
     end
@@ -237,11 +271,15 @@ function UI.UpdateNext()
     local members = UI.VisibleMembers()
     nextMember, nextBuff = BS.FindNext(members, cursorKey)
     local nb = frame.nextBtn
-    AM.Configure(nb, nextMember, nextBuff)
+    local asGroup, n = AM.PreferGroup(nextMember, nextBuff, members)
+    AM.Configure(nb, nextMember, nextBuff, asGroup)
+    AM.Configure(AM.keyButton, nextMember, nextBuff, asGroup) -- key binding, even with the window hidden
     if nextMember then
         nb.icon:SetTexture(nextBuff.icon)
         nb:SetAlpha(1)
-        frame.nextText:SetText(AM.SpellLabel(nextBuff) .. " -> " .. MemberName(nextMember))
+        local target = Val(nextMember.name) or nextMember.unit
+        if asGroup then target = string.format(L["%s +%d (group)"], target, n - 1) end
+        frame.nextText:SetText(AM.SpellLabel(nextBuff, asGroup) .. " -> " .. target)
         frame.nextText:SetTextColor(ClassColor(nextMember.classFile))
     else
         nb.icon:SetTexture(nil)
@@ -354,7 +392,15 @@ function UI.Layout()
         local h = frame.empty:GetStringHeight()
         if type(h) == "number" then bodyH = math.max(bodyH, math.ceil(h) + 8) end
     end
-    frame:SetHeight(HEADER_H + bodyH + FOOTER_H)
+    -- Optional parts (out of combat: the footer holds a secure button).
+    local showNext = ns.db.showNextBar ~= false
+    frame.nextBtn:SetShown(showNext)
+    frame.skip:SetShown(showNext)
+    frame.nextText:SetShown(showNext)
+    local showProgress = ns.db.showProgress ~= false
+    frame.bar:SetShown(showProgress)
+    frame.progress:SetShown(showProgress)
+    frame:SetHeight(HEADER_H + bodyH + (showNext and FOOTER_H or 14))
     UI.UpdateNext()
     UI.Refresh()
 end
@@ -369,6 +415,7 @@ function UI.Show(manual)
     if not frame then pendingShow = true; return end
     if InCombat() then pendingShow, pendingHide = true, false; return end
     frame:Show()
+    if frame.Raise then frame:Raise() end
     UI.Layout()
 end
 
@@ -397,6 +444,22 @@ function UI.Notify()
     end
 end
 
+-- Quiet condition in effect ("mounted", "taxi", "resting") or nil.
+local function Check(fn, ...)
+    if type(fn) ~= "function" then return false end
+    local ok, r = pcall(fn, ...)
+    return ok and Val(r) and true or false
+end
+function UI.Quiet()
+    local db = ns.db
+    if not db then return nil end
+    if db.quietTaxi and Check(UnitOnTaxi, "player") then return "taxi" end
+    if db.quietMounted and Check(IsMounted) then return "mounted" end
+    if db.quietResting and Check(IsResting) then return "resting" end
+    return nil
+end
+local wasQuiet = false
+
 -- Decide whether the window must pop up or can close.
 function UI.Evaluate()
     local needs, new = {}, false
@@ -414,9 +477,16 @@ function UI.Evaluate()
         end
     end
     lastNeeds = needs
-    if new then
+    local quiet = UI.Quiet() ~= nil
+    local resumed = wasQuiet and not quiet
+    wasQuiet = quiet
+    if quiet then
+        if not manualOpen and frame and frame:IsShown() then UI.Hide() end
+        return
+    end
+    if new or (resumed and anyNeeds) then
         if ns.db.autoPopup then UI.Show(false) end
-        UI.Notify()
+        if new then UI.Notify() end
     end
     if not anyNeeds and ns.db.autoHide and not manualOpen and frame and frame:IsShown() then
         -- Leave the completed state visible for a moment.
@@ -470,6 +540,7 @@ function UI.Create()
     frame = CreateFrame("Frame", "SmartGroupBuffFrame", UIParent, "BackdropTemplate")
     frame:Hide()
     frame:SetFrameStrata("MEDIUM")
+    if frame.SetToplevel then frame:SetToplevel(true) end -- comes above other MEDIUM frames when shown/clicked
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
@@ -495,11 +566,25 @@ function UI.Create()
     -- Move (out of combat only).
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
+    -- A refused drag says why (combat / locked) instead of doing nothing.
+    local lastRefusal = 0
     frame:SetScript("OnDragStart", function(self)
-        if not InCombat() and not ns.db.locked then self:StartMoving() end
+        local combat, locked = InCombat(), ns.db.locked
+        ns.Log(string.format("[drag] start combat=%s locked=%s protected=%s",
+            tostring(combat), tostring(locked), tostring(self.IsProtected and self:IsProtected())))
+        if combat or locked then
+            if GetTime() - lastRefusal > 3 then
+                lastRefusal = GetTime()
+                ns.Out(combat and L["Not possible in combat."] or L["Window locked: /sgb lock to unlock it."])
+            end
+            return
+        end
+        self.sgbMoving = true
+        self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        self.sgbMoving = nil
         SavePosition()
     end)
 
@@ -620,7 +705,13 @@ function UI.Create()
             ticker = C_Timer.NewTicker(1, UI.Refresh)
         end
     end)
-    frame:SetScript("OnHide", function()
+    frame:SetScript("OnHide", function(self)
+        -- Hidden in the middle of a drag (auto-hide): end the move cleanly.
+        if self.sgbMoving then
+            self:StopMovingOrSizing()
+            self.sgbMoving = nil
+            SavePosition()
+        end
         if ticker then ticker:Cancel(); ticker = nil end
         HideTooltip()
     end)
@@ -653,12 +744,27 @@ ns.On("BUFF_STATES_CHANGED", function()
     if not frame then UI.Create() end
     if frame then
         UI.UpdateFilterText()
-        if frame:IsShown() then UI.Layout() end
+        if frame:IsShown() then UI.Layout() else UI.UpdateNext() end
     end
     UI.Evaluate()
 end)
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function() UI.Refresh() end)
+
+-- Quiet conditions: re-evaluate only when one actually changes.
+local function CheckQuiet()
+    ns.Debounce("Interface.Quiet", 0.5, function()
+        if (UI.Quiet() ~= nil) ~= wasQuiet then UI.Evaluate() end
+    end)
+end
+ns.RegisterEvent("PLAYER_UPDATE_RESTING", CheckQuiet)
+ns.RegisterEvent("PLAYER_CONTROL_LOST", CheckQuiet)
+ns.RegisterEvent("PLAYER_CONTROL_GAINED", CheckQuiet)
+ns.RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED", CheckQuiet)
+-- Mounts are auras: covers clients without the mount event (cheap, debounced).
+ns.RegisterEvent("UNIT_AURA", function(_, unit)
+    if unit == "player" and ns.db and ns.db.quietMounted then CheckQuiet() end
+end)
 
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if not frame then UI.Create() end
@@ -672,6 +778,6 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
         frame:Hide()
     end
     UI.ApplySettings()
-    if pendingLayout and frame:IsShown() then UI.Layout() end
+    if pendingLayout and frame:IsShown() then UI.Layout() else UI.UpdateNext() end
     pendingLayout = false
 end)

@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.6.0"
+ns.version = "0.7.0"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------
@@ -196,7 +196,9 @@ end)
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
     local version, build, _, toc = GetBuildInfo()
-    ns.Out(string.format(ns.L["v%s loaded - client %s (build %s, interface %s). /sgb: window, /sgb help: commands."],
-        ns.version, ns.Str(version), ns.Str(build), ns.Str(toc)))
+    if not (ns.db and ns.db.loginMessage == false) then
+        ns.Out(string.format(ns.L["v%s loaded - client %s (build %s, interface %s). /sgb: window, /sgb help: commands."],
+            ns.version, ns.Str(version), ns.Str(build), ns.Str(toc)))
+    end
     ns.Fire("LOGIN")
 end)

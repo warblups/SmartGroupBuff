@@ -13,11 +13,18 @@
 -- Before each click (out of combat) the member and the need for the buff are
 -- checked again; an obsolete click is cancelled by clearing the action for
 -- that click only. The cast result is reported in the chat.
+-- Key binding (Bindings.xml): a hidden secure button, SmartGroupBuffKeyButton,
+-- carries the same action as the window's "next missing buff" button, so
+-- each key press casts the next buff (one cast per press, explicit input).
+-- Left = single target, Right = group variant. Macro: /click SmartGroupBuffKeyButton
+-- "Next buff" action (window button + key): when at least db.groupMin members
+-- reached by the group variant need the buff (and its reagent is in the bags),
+-- the left click casts the group variant instead (AM.Configure(..., true)).
 
 local _, ns = ...
 local L = ns.L
 local IsSecret, Val = ns.IsSecret, ns.Val
-local DB, GM, BS = ns.Database, ns.GroupManager, ns.BuffScanner
+local DB, GM, BS, SM = ns.Database, ns.GroupManager, ns.BuffScanner, ns.SpellManager
 
 local AM = {}
 ns.ActionManager = AM
@@ -83,11 +90,25 @@ function AM.SpellLabel(b, group)
     return k.singleName or b.singleName or k.groupName or b.key
 end
 
+-- Should the "next buff" action on (m, b) use the group variant?
+-- Returns true and the number of members it would buff.
+function AM.PreferGroup(m, b, members)
+    local min = ns.db and ns.db.groupMin or 3
+    if not (m and b) or b.party or not min or min < 1 or not GroupSpell(b) then return false end
+    local item, count = SM.Reagent(b, true)
+    if item and count == 0 then return false end
+    local n = BS.GroupCount(m, b, members)
+    return n >= min, n
+end
+
 -- Set (or clear, with m/b nil) the action of a secure button. Out of combat only.
-function AM.Configure(btn, m, b)
+-- asGroup: the left click casts the group variant ("next buff" action).
+function AM.Configure(btn, m, b, asGroup)
     if InCombat() then return false end
     btn.sgbMember, btn.sgbBuff = m, b
+    btn.sgbGroup = (m and b and asGroup and GroupSpell(b)) and true or nil
     local single = b and SingleSpell(b, m)
+    if btn.sgbGroup then single = GroupSpell(b) end
     if m and single then
         btn:SetAttribute("unit", (b.party or b.self) and "player" or m.unit)
         btn:SetAttribute("type1", "spell")
@@ -117,6 +138,8 @@ local function Validate(btn, isGroup)
     local status = BS.MemberStatus(m)
     if status == "dead" then return false, string.format(L["%s is dead"], MemberName(m)) end
     if status == "offline" then return false, string.format(L["%s is offline"], MemberName(m)) end
+    local item, count, itemName = SM.Reagent(b, isGroup and not b.party)
+    if item and count == 0 then return false, string.format(L["No reagent: %s"], itemName) end
     if isGroup then
         if not BS.AnyoneNeeds(b) then return false, string.format(L["%s: nobody needs it"], AM.SpellLabel(b, true)) end
     elseif BS.GetState(m, b) == "present" then
@@ -125,9 +148,12 @@ local function Validate(btn, isGroup)
     return true
 end
 
-local function PreClick(self, mouse)
+local function PreClick(self, mouse, down)
+    -- Key button: a key press sends a down and an up click; only the down
+    -- one casts (useOnKeyDown), the other must not validate/report twice.
+    if self.sgbKeyButton and not down then return end
     local b = self.sgbBuff or {}
-    local isGroup = b.party or (mouse == "RightButton" and GroupSpell(b) ~= nil)
+    local isGroup = b.party or self.sgbGroup or (mouse == "RightButton" and GroupSpell(b) ~= nil)
     if not InCombat() then
         local ok, why = Validate(self, isGroup)
         if not ok then
@@ -135,7 +161,7 @@ local function PreClick(self, mouse)
             self.sgbBlocked = true
             self:SetAttribute("type1", nil)
             self:SetAttribute("type2", nil)
-            ns.Out("|cffffaa00" .. why .. "|r")
+            if not ns.db or ns.db.explainBlocked ~= false then ns.Out("|cffffaa00" .. why .. "|r") end
             return
         end
     end
@@ -144,10 +170,11 @@ local function PreClick(self, mouse)
     end
 end
 
-local function PostClick(self)
+local function PostClick(self, _, down)
+    if self.sgbKeyButton and not down then return end
     if self.sgbBlocked then
         self.sgbBlocked = nil
-        AM.Configure(self, self.sgbMember, self.sgbBuff)
+        AM.Configure(self, self.sgbMember, self.sgbBuff, self.sgbGroup)
     end
 end
 
@@ -157,6 +184,35 @@ function AM.SetupButton(btn)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:SetScript("PreClick", PreClick)
     btn:SetScript("PostClick", PostClick)
+end
+
+-- Hidden button for the key binding (created at load time: out of combat).
+local keyBtn = CreateFrame("Button", "SmartGroupBuffKeyButton", UIParent, "SecureActionButtonTemplate")
+keyBtn:Hide()
+keyBtn.sgbKeyButton = true
+keyBtn:SetAttribute("useOnKeyDown", true) -- bindings always send the key-down click
+keyBtn:RegisterForClicks("AnyDown", "AnyUp")
+keyBtn:SetScript("PreClick", PreClick)
+keyBtn:SetScript("PostClick", PostClick)
+AM.keyButton = keyBtn
+
+AM.BINDING_NEXT = "CLICK SmartGroupBuffKeyButton:LeftButton"
+AM.BINDING_GROUP = "CLICK SmartGroupBuffKeyButton:RightButton"
+BINDING_HEADER_SMARTGROUPBUFF = "SmartGroupBuff"
+_G["BINDING_NAME_" .. AM.BINDING_NEXT] = L["Cast the next missing buff"]
+_G["BINDING_NAME_" .. AM.BINDING_GROUP] = L["Cast the next missing buff (group version)"]
+
+-- Key bound to the "next buff" action, or nil.
+function AM.BindingText()
+    if type(GetBindingKey) ~= "function" then return nil end
+    local ok, key = pcall(GetBindingKey, AM.BINDING_NEXT)
+    key = ok and Val(key) or nil
+    if type(key) ~= "string" then return nil end
+    if type(GetBindingText) == "function" then
+        local ok2, t = pcall(GetBindingText, key)
+        if ok2 and type(t) == "string" then return t end
+    end
+    return key
 end
 
 ---------------------------------------------------------------------------

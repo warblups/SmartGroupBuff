@@ -27,8 +27,13 @@ A small window pops up by itself when someone is missing a buff, or when a buff 
 - **Self buffs** too (Inner Fire, mage armors, Demon Skin / Demon Armor, Lightning Shield…), shown on your own row only
 - **Solo mode**: optionally works when you are not in a group
 - **"Next buff"** button to buff the whole group by repeated clicks, **"Next player"** button, progress bar
+- **Key binding** (*Options > Key Bindings > AddOns > SmartGroupBuff*): cast the next missing buff with one key, even with the window closed
+- **Smart group version**: the "next buff" casts Gift of the Wild, Prayer of Fortitude, Arcane Brilliance or a Greater Blessing when enough players need it (3 by default, configurable)
+- **Reagents**: count shown in the tooltip, warning in the chat when you run low, no wasted click when the bags are empty
+- **Pets**: shown under their owner. Forever only accepts Thorns on pets, so that is the only buff offered for them
+- **Stays quiet** while mounted or on a flight path (and optionally in a rest area); the window comes back when you land
 - **Minimap button**: left-click for the window, right-click for the options, drag to move it
-- **Options** (also in *Options > AddOns > SmartGroupBuff*): tracked buffs, which classes receive each buff, rank to cast (max, based on the target's level, or fixed), priority, notifications (sound, on-screen message), window size and lock
+- **Options** (also in *Options > AddOns > SmartGroupBuff*), in two tabs: **General** (every feature can be turned off: timers, range tint, progress bar, tooltips, chat messages, automatic popup…) and **Buffs** (tracked buffs, which classes receive each buff, rank to cast: max, based on the target's level, or fixed; priority)
 - **Paladin blessings**: all shown, only one counts per player, the others are one-click alternatives
 - Lightweight: no permanent loop, everything is driven by game events
 
@@ -46,6 +51,8 @@ No spell is ever cast without your click. The addon only uses the secure buttons
 - `/sgb config`: options
 - `/sgb threshold 5`: refresh threshold in minutes
 - `/sgb minimap`: show / hide the minimap button
+- `/sgb group 3`: players needed before the group version is used (0 = never)
+- `/sgb pets`: show / hide pets
 - `/sgb help`: all commands
 
 Available in **English** and **French** (follows your client's language; spell names always come from the game).
@@ -71,8 +78,13 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - Gère aussi les **buffs personnels** (Feu intérieur, armures de mage, Peau de démon / Armure démoniaque, Bouclier de foudre…), affichés sur votre seule ligne
 - **Mode solo** : peut fonctionner même hors groupe (option)
 - Bouton **« prochain buff »** pour buffer tout le groupe en enchaînant les clics, bouton **« Joueur suivant »**, barre de progression
+- **Raccourci clavier** (*Options > Raccourcis > AddOns > SmartGroupBuff*) : lance le prochain buff manquant d'une touche, même fenêtre fermée
+- **Version de groupe automatique** : le « prochain buff » lance Don du fauve, Prière de robustesse, Illumination des arcanes ou une bénédiction supérieure quand assez de joueurs en ont besoin (3 par défaut, réglable)
+- **Composants** : nombre affiché dans l'infobulle, avertissement dans le chat quand il en reste peu, pas de clic perdu quand les sacs sont vides
+- **Familiers** : affichés sous leur maître. Forever n'accepte qu'Épines sur les familiers, c'est donc le seul buff proposé pour eux
+- **Reste discret** à cheval ou en vol (et, en option, en zone de repos) ; la fenêtre revient à l'atterrissage
 - **Bouton de minimap** : clic gauche pour la fenêtre, clic droit pour les options, glisser pour le déplacer
-- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*) : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou fixe), priorité, notifications (son, message à l'écran), taille et verrouillage de la fenêtre
+- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*), en deux onglets : **Général** (chaque fonction peut être désactivée : durées, teinte de portée, barre de progression, infobulles, messages dans le chat, ouverture automatique…) et **Buffs** (buffs surveillés, classes qui reçoivent chaque buff, rang lancé : max, selon le niveau de la cible, ou fixe ; priorité)
 - **Bénédictions de paladin** : toutes affichées, une seule compte par joueur, les autres sont des alternatives en un clic
 - Léger : aucune boucle permanente, tout est piloté par les événements du jeu
 
@@ -90,6 +102,8 @@ Aucun sort n'est lancé sans votre clic. L'addon utilise uniquement les boutons 
 - `/sgb config` : options
 - `/sgb seuil 5` : seuil de renouvellement en minutes
 - `/sgb minimap` : affiche / masque le bouton de minimap
+- `/sgb groupe 3` : nombre de joueurs à partir duquel la version de groupe est utilisée (0 = jamais)
+- `/sgb familiers` : affiche / masque les familiers
 - `/sgb help` : toutes les commandes
 
 Disponible en **français** et en **anglais** (selon la langue du client ; les noms de sorts viennent toujours du jeu).
