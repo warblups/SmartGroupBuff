@@ -5,3 +5,7 @@ ignore:
   - CLAUDE.md
   - projet.txt
   - docs
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
