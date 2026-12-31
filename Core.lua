@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.8.0"
+ns.version = "0.8.1"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------
@@ -205,13 +205,19 @@ end)
 
 -- "Interface action failed because of an AddOn": the game does not say which
 -- one. Say it when it is this addon, and keep every case in the debug log.
+-- The event fires synchronously from the blocked call: the stack says where.
+-- One chat line per function until combat ends (no spam).
+local reported = {}
 local function ActionBlocked(event, addon, func)
     addon, func = ns.Val(addon), ns.Val(func)
-    ns.Log(string.format("[blocked] %s addon=%s func=%s combat=%s", event, tostring(addon), tostring(func),
-        tostring(InCombatLockdown and InCombatLockdown())))
-    if addon == ADDON_NAME then
+    local stack = type(debugstack) == "function" and debugstack(2, 6, 0) or ""
+    ns.Log(string.format("[blocked] %s addon=%s func=%s combat=%s %s", event, tostring(addon), tostring(func),
+        tostring(InCombatLockdown and InCombatLockdown()), (tostring(stack):gsub("\n", " | "))))
+    if addon == ADDON_NAME and not reported[tostring(func)] then
+        reported[tostring(func)] = true
         ns.Out("|cffff4040" .. string.format(ns.L["Blocked action: %s (please report it)"], tostring(func)) .. "|r")
     end
 end
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function() reported = {} end)
 ns.RegisterEvent("ADDON_ACTION_BLOCKED", ActionBlocked)
 ns.RegisterEvent("ADDON_ACTION_FORBIDDEN", ActionBlocked)

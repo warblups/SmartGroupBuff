@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (2026-12-31)
+
+- Fix: "Action blocked" in combat (and the game's "Interface action failed" message). The range check fell back on `CheckInteractDistance`, which the game forbids in combat on friendly players; it is no longer used in combat.
+- The "blocked action" chat line is shown once per combat instead of repeating; the debug log records where it came from.
+
 ## 0.8.0 (2026-12-31)
 
 - **Resurrection on click**: a dead member shows your resurrection spell (druid Revive, priest Resurrection, paladin Redemption, shaman Ancestral Spirit) in place of their buffs; the "next buff" button and key resurrect first. Turns green while someone is already resurrecting them. Option in the General tab, `/sgb rez`.

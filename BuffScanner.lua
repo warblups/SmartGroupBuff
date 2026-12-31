@@ -195,7 +195,9 @@ function BS.InRange(m)
             if r ~= nil then return r == true or r == 1 end
         end
     end
-    if type(CheckInteractDistance) == "function" then
+    -- CheckInteractDistance is protected in combat on friendly units (hotfix
+    -- 2023-11-16): calling it then is an ADDON_ACTION_BLOCKED. Unknown = in range.
+    if type(CheckInteractDistance) == "function" and not (InCombatLockdown and InCombatLockdown()) then
         local ok, r = pcall(CheckInteractDistance, m.unit, 4)
         if ok then
             r = Val(r)
