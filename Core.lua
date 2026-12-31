@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 ns.name = ADDON_NAME
-ns.version = "0.7.0"
+ns.version = "0.8.0"
 ns.ready = false -- true once our SavedVariables are loaded (ADDON_LOADED)
 
 ---------------------------------------------------------------------------
@@ -202,3 +202,16 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     end
     ns.Fire("LOGIN")
 end)
+
+-- "Interface action failed because of an AddOn": the game does not say which
+-- one. Say it when it is this addon, and keep every case in the debug log.
+local function ActionBlocked(event, addon, func)
+    addon, func = ns.Val(addon), ns.Val(func)
+    ns.Log(string.format("[blocked] %s addon=%s func=%s combat=%s", event, tostring(addon), tostring(func),
+        tostring(InCombatLockdown and InCombatLockdown())))
+    if addon == ADDON_NAME then
+        ns.Out("|cffff4040" .. string.format(ns.L["Blocked action: %s (please report it)"], tostring(func)) .. "|r")
+    end
+end
+ns.RegisterEvent("ADDON_ACTION_BLOCKED", ActionBlocked)
+ns.RegisterEvent("ADDON_ACTION_FORBIDDEN", ActionBlocked)

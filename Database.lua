@@ -44,10 +44,16 @@ local RANGED = Set("HUNTER")
 --             ("Invalid target", by design: forever-bugs #27/#149, closed NAB);
 --             only Thorns still works (confirmed in game; forever-bugs #149,
 --             Wildly #41, Good-to-Go #43)
+--   Blessings (exclusive = "BLESSING") are offered to every class; their
+--   targets only give the default preferred blessing of each class
+--   (Config.PreferredBlessing, set per class in the Blessings page).
 --   Group variants reach the target's party (subgroup), except the greater
 --   blessings (exclusive = "BLESSING"), which reach every member of the
 --   target's class: see DB.GroupScope.
---   reagent   item ID consumed by the single-target spell
+--   rez       resurrection spell: shown only on dead members (not yourself,
+--             not pets), in place of their buffs; "missing" while the member
+--             is dead and nobody is already resurrecting them (no aura)
+--   reagent   item ID consumed by the single-target spell, or { [rankId] = itemId }
 --   groupReagent item ID consumed by the group variant, or { [rankId] = itemId }
 --             (vanilla items; the name/count is read from the client and an
 --             unknown item is simply ignored)
@@ -105,6 +111,17 @@ DB.buffs = {
     { key = "WATERBREATHING", caster = "SHAMAN", single = { 131 }, default = false, reagent = 17057 }, -- Shiny Fish Scales
     { key = "WATERWALKING", caster = "SHAMAN", single = { 546 }, default = false, reagent = 17058 }, -- Fish Oil
     { key = "LIGHTNINGSHIELD", caster = "SHAMAN", single = { 324, 325, 905, 945, 8134, 10431, 10432 }, self = true },
+    -- Resurrection (questing.wiki, 2026-12-30). One per member: the first
+    -- known one in priority order counts, the others are alternatives.
+    -- Revive is a Forever addition (druid, no reagent); Rebirth works in
+    -- combat but has a 30 min cooldown and a seed per rank: off by default.
+    { key = "REVIVE", caster = "DRUID", single = { 437138, 1237948, 1237949, 1237950, 1237951 }, rez = true, exclusive = "REZ" },
+    { key = "RESURRECTION", caster = "PRIEST", single = { 2006, 2010, 10880, 10881, 20770 }, rez = true, exclusive = "REZ" },
+    { key = "REDEMPTION", caster = "PALADIN", single = { 7328, 10322, 10324, 20772, 20773 }, rez = true, exclusive = "REZ" },
+    { key = "ANCESTRALSPIRIT", caster = "SHAMAN", single = { 2008, 20609, 20610, 20776, 20777 }, rez = true, exclusive = "REZ" },
+    { key = "REBIRTH", caster = "DRUID", single = { 20484, 20739, 20742, 20747, 20748 }, rez = true, exclusive = "REZ",
+        default = false, reagent = { [20484] = 17034, [20739] = 17035, [20742] = 17036, [20747] = 17037, [20748] = 17038 } },
+        -- Maple / Stranglethorn / Ashwood / Hornbeam / Ironwood Seed
 }
 
 DB.byKey, DB.byId, DB.byName = {}, {}, {}
@@ -162,8 +179,16 @@ end
 function DB.AppliesToClass(b, classFile)
     classFile = Val(classFile)
     if classFile == DB.PET then return (b.pet and not b.self and not b.party) and true or false end
-    if b.self or not b.targets or classFile == nil then return true end
+    if b.self or b.rez or not b.targets or classFile == nil then return true end
+    if b.exclusive == "BLESSING" then return true end -- targets = default preference
     return b.targets[classFile] and true or false
+end
+
+-- Is b a sensible default blessing for this class? (Might for melee, Wisdom
+-- for mana users, Kings and the others for everyone)
+function DB.SuitsClass(b, classFile)
+    classFile = Val(classFile)
+    return not b.targets or classFile == nil or b.targets[classFile] and true or false
 end
 
 -- What the group variant of b reaches: "class" (greater blessings) or "party".

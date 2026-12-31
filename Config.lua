@@ -31,7 +31,7 @@ local DEFAULTS = {
     quietMounted = true, -- no automatic popup while mounted
     quietTaxi = true,    -- ... on a flight path
     quietResting = false, -- ... in a city / inn
-    groupMin = 3,
+    groupMin = 3,        -- "next buff" uses the group variant from this many players (0 = never)
     reagentLow = 5,      -- reagent warning threshold
     showTimers = true,   -- remaining time on the icons
     showRange = true,    -- red tint when out of range
@@ -39,7 +39,12 @@ local DEFAULTS = {
     showNextBar = true,  -- "next buff" button + "next player" at the bottom
     showTooltips = true, -- icon tooltips
     explainBlocked = true, -- chat message when a click is cancelled
-    loginMessage = true, -- "vX loaded" line at login        -- "next buff" uses the group variant from this many players (0 = never)
+    loginMessage = true, -- "vX loaded" line at login
+    showRez = true,      -- resurrection icon on dead members
+    showOthers = true,   -- other classes' raid buffs, read only
+    blessingAlts = true, -- also show the other blessings (click = give that one instead)
+    blessingHideTaken = true, -- hide a blessing the member already has from another paladin
+    blessingFor = {},    -- preferred blessing per class: { CLASS = buff key or "NONE" }, nil = automatic
     minimapButton = true, -- show the minimap button
     minimapAngle = 220,   -- its position around the minimap, in degrees
     width = 240,
@@ -112,6 +117,38 @@ function Config.RankMode(b)
 end
 
 function Config.SetRankMode(b, mode) BuffSettings(b.key, true).rank = mode end
+
+-- Preferred blessing for a class among the candidates (list in priority
+-- order): the one chosen in the Blessings page, else the first that suits the
+-- class (Database targets), else the first. "NONE": no blessing counts for
+-- the class (all shown as options; one the player gives still counts).
+function Config.PreferredBlessing(classFile, candidates)
+    classFile = Val(classFile)
+    local want = ns.db and classFile and ns.db.blessingFor[classFile]
+    if want == "NONE" then return nil end
+    if want then
+        for _, b in ipairs(candidates) do if b.key == want then return b end end
+    end
+    for _, b in ipairs(candidates) do
+        if ns.Database.SuitsClass(b, classFile) then return b end
+    end
+    return candidates[1]
+end
+
+-- Blessings offered in the Blessings page: the known ones (priority order),
+-- or every blessing when the character knows none.
+function Config.BlessingChoices()
+    local out = {}
+    for _, b in ipairs(Config.OrderedKnown()) do
+        if b.exclusive == "BLESSING" and not b.self then out[#out + 1] = b end
+    end
+    if #out == 0 then
+        for _, b in ipairs(ns.Database.buffs) do
+            if b.exclusive == "BLESSING" and b.singleName then out[#out + 1] = b end
+        end
+    end
+    return out
+end
 
 -- Sort a list of buff definitions by the configured priority.
 function Config.Ordered(list)
@@ -200,6 +237,8 @@ for _, t in ipairs({
     { "lock", "locked", L["Position locked"] },
     { "minimap", "minimapButton", L["Minimap button"] },
     { "pets", "trackPets", L["Pets"], "familiers" },
+    { "rez", "showRez", L["Resurrection"] },
+    { "others", "showOthers", L["Other classes' buffs"], "autres" },
 }) do
     local cmd, key, label, frCmd = t[1], t[2], t[3], t[4]
     ns.AddCommand(cmd, "- " .. label:lower() .. " (on/off)", function()
@@ -261,7 +300,10 @@ end)
 local Options = {}
 ns.Options = Options
 
-local WIN_W, WIN_H = 640, 540
+local WIN_W, WIN_H = 860, 560
+local SIDE_W = 200              -- left menu
+local CONTENT_W = WIN_W - SIDE_W -- pages
+local HEADER_H = 82             -- logo, name, page intro
 local ROW_H = 26
 local CLASS_ABBR = ns.CLASS_ABBR
 
@@ -371,7 +413,7 @@ end
 
 local function CreateRow(parent, i)
     local r = CreateFrame("Frame", nil, parent)
-    r:SetSize(WIN_W - 32, ROW_H)
+    r:SetSize(CONTENT_W - 32, ROW_H)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0)
@@ -463,11 +505,11 @@ local function PaintRow(r, b)
     if not r.selfText then
         r.selfText = Font(r, "GameFontDisableSmall")
         r.selfText:SetPoint("LEFT", r.classes[1], "LEFT", 0, 0)
-        r.selfText:SetText(L["Yourself only"])
     end
-    r.selfText:SetShown(b.self and true or false)
+    r.selfText:SetText(b.rez and L["Dead members"] or L["Yourself only"])
+    r.selfText:SetShown((b.self or b.rez) and true or false)
     for _, cb in ipairs(r.classes) do
-        cb:SetShown(not b.self and (cb.class ~= ns.Database.PET or b.pet))
+        cb:SetShown(not b.self and not b.rez and (cb.class ~= ns.Database.PET or b.pet))
         local on = Config.AppliesTo(b, cb.class)
         local cr, cg, cbb = ClassColor(cb.class)
         if on then
@@ -486,6 +528,28 @@ function Options.Refresh()
     local db = ns.db
     for key, c in pairs(widgets.checks) do c:SetChecked(db[key] and true or false) end
     for key, st in pairs(widgets.steppers) do st.value:SetText(st.fmt(db[key])) end
+    if widgets.keyText then
+        local key = ns.ActionManager and ns.ActionManager.BindingText()
+        if key then
+            widgets.keyText:SetText(string.format(L["Current key: %s"], "|cffffffff" .. key .. "|r"))
+        else
+            widgets.keyText:SetText(L["Tip: bind a key in Options > Keybindings > AddOns"])
+        end
+    end
+    if widgets.blessings then
+        local choices = Config.BlessingChoices()
+        for _, b in ipairs(widgets.blessings) do
+            local want = db.blessingFor[b.class]
+            local pick, auto = nil, want ~= "NONE"
+            for _, cb in ipairs(choices) do if cb.key == want then pick, auto = cb, false end end
+            if auto then pick = Config.PreferredBlessing(b.class, choices) end
+            local label = pick and (pick.known and pick.known.singleName or pick.singleName or pick.key) or "-"
+            if want == "NONE" then label = "|cff808080" .. L["None"] .. "|r"
+            elseif auto then label = L["Auto"] .. " |cff808080(" .. label .. ")|r" end
+            b:SetText("      " .. label)
+            b.icon:SetTexture(pick and pick.icon or nil)
+        end
+    end
 
     local list = Config.OrderedKnown()
     for i, b in ipairs(list) do
@@ -499,6 +563,237 @@ function Options.Refresh()
     end
     for i = #list + 1, #rows do rows[i]:Hide() end
     win.none:SetShown(#list == 0)
+end
+
+-- Pages of the options window (left menu). Items:
+--   { "check", dbKey, label, tooltip }
+--   { "step", dbKey, label, tooltip, step, min, max, format }
+--   { "button", label, onClick }
+--   { "key" }  current key binding of the "next buff" action
+--   { "blessings" }  preferred blessing of each class
+local function Minutes(v) return string.format("%g min", v / 60) end
+local PAGES = {
+    { id = "general", label = L["General"], intro = L["The essentials; the other pages are in the menu on the left."], sections = {
+        { L["Window"], L["who is listed"], {
+            { "check", "hidePresent", L["Only show buffs to apply"] },
+            { "check", "showSolo", L["Also work when solo (not in a group)"] },
+            { "check", "trackPets", L["Show pets (hunter, warlock)"] },
+        } },
+        { L["Position"], nil, {
+            { "check", "locked", L["Lock the window position"] },
+            { "check", "minimapButton", L["Show the minimap button"] },
+            { "step", "scale", L["Window size"], nil, 0.1, 0.6, 1.6,
+                function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end },
+            { "button", L["Recenter the window"], function()
+                ns.db.point = nil
+                ns.db.width = DEFAULTS.width
+                if ns.Interface then ns.Interface.ResetPosition() end
+            end },
+        } },
+    } },
+    { id = "display", label = L["Display"], intro = L["What the buff window shows."], sections = {
+        { L["Icons"], nil, {
+            { "check", "showTimers", L["Remaining time on the icons"] },
+            { "check", "showRange", L["Red tint when out of range"] },
+            { "check", "showTooltips", L["Tooltips on the icons"] },
+            { "check", "showOthers", L["Buffs from other classes in the group (read only)"],
+                L["Fortitude, Arcane Intellect, Mark of the Wild... when a class in the group can cast them and you can not: muted icon, blue border when missing. Click it to tell the group who is missing it. Never opens the window."] },
+        } },
+        { L["Window parts"], nil, {
+            { "check", "showProgress", L["Progress bar"] },
+            { "check", "showNextBar", L["\"Next buff\" bar at the bottom"],
+                L["The key binding keeps working when the bar is hidden."] },
+        } },
+    } },
+    { id = "popup", label = L["Automatic popup"], intro = L["When the window opens and closes by itself."], sections = {
+        { L["Automatic popup"], nil, {
+            { "check", "autoPopup", L["Open the window automatically"] },
+            { "check", "autoHide", L["Close the window when everyone is buffed"] },
+            { "step", "threshold", L["Refresh below"], L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."],
+                60, 0, 3600, Minutes },
+        } },
+        { L["Notifications"], L["when the window opens"], {
+            { "check", "notifySound", L["Sound when the window opens"] },
+            { "check", "notifyScreen", L["On-screen message when the window opens"] },
+        } },
+        { L["Stay quiet"], L["no automatic popup in these cases"], {
+            { "check", "quietMounted", L["No automatic popup while mounted"] },
+            { "check", "quietTaxi", L["... nor on a flight path"] },
+            { "check", "quietResting", L["... nor in a city or an inn"] },
+        } },
+    } },
+    { id = "casting", label = L["Spells & key"], intro = L["What a click or the key casts."], sections = {
+        { L["Key binding"], L["Options > Keybindings > AddOns"], {
+            { "key" },
+        } },
+        { L["Next buff"], L["button and key"], {
+            { "step", "groupMin", L["Group version from"], L["The \"next buff\" button and key cast the group version (Gift of the Wild, Prayer of Fortitude, greater blessings...) when at least this many players in range need it. 0 = never."],
+                1, 0, 40, function(v) return v > 0 and tostring(v) or L["never"] end },
+            { "check", "showRez", L["Resurrect dead members on click"],
+                L["Your resurrection spell replaces the buffs of a dead member, and the \"next buff\" key resurrects first. Rebirth can be enabled in the Buffs page. In combat the icon appears when combat ends."] },
+        } },
+        { L["Reagents"], nil, {
+            { "check", "reagentWarn", L["Warn when a reagent runs low"] },
+            { "step", "reagentLow", L["Reagent warning at"], L["Chat warning and red count when this many reagents or fewer are left."],
+                1, 0, 100, tostring },
+        } },
+    } },
+    { id = "chat", label = L["Chat messages"], intro = L["Lines the addon writes in the chat."], sections = {
+        { L["Chat messages"], nil, {
+            { "check", "notifyChat", L["Spell results in the chat"] },
+            { "check", "explainBlocked", L["Explain cancelled clicks"],
+                L["E.g. \"Mark of the Wild already active on X\". The check itself always happens."] },
+            { "check", "loginMessage", L["Message at login"] },
+        } },
+    } },
+    { id = "blessings", label = L["Blessings"], intro = L["Paladins: which blessing each player gets."], sections = {
+        { L["Blessings"], L["paladins only"], {
+            { "check", "blessingAlts", L["Also show the other blessings"],
+                L["Grey icons next to the blessing that counts: click one to give that blessing instead. The one you gave then counts for that player."] },
+            { "check", "blessingHideTaken", L["Hide the blessings given by another paladin"],
+                L["A blessing the player already has from another paladin is not offered: you can only give a different one."] },
+        } },
+        { L["Preferred blessing per class"], L["left-click: next, right-click: previous"], {
+            { "blessings" },
+        } },
+    } },
+    { id = "buffs", label = L["Buffs"], intro = L["Your buffs: order = priority, and the classes that receive each one."] },
+}
+
+local GOLD = { 1, 0.82, 0 }
+
+-- One option page from its sections (see PAGES).
+local function BuildPage(pg, sections)
+    local y = 0
+    for _, sec in ipairs(sections) do
+        local title = Font(pg, "GameFontNormal", 13)
+        title:SetPoint("TOPLEFT", 0, y)
+        title:SetText(sec[1])
+        if sec[2] then
+            local hint = Font(pg, "GameFontDisableSmall")
+            hint:SetPoint("LEFT", title, "RIGHT", 10, 0)
+            hint:SetText(sec[2])
+        end
+        local line = pg:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
+        line:SetHeight(1)
+        line:SetPoint("TOPLEFT", 0, y - 18)
+        line:SetPoint("TOPRIGHT", -16, y - 18)
+        y = y - 26
+        for _, it in ipairs(sec[3]) do
+            local kind = it[1]
+            if kind == "check" then
+                local key = it[2]
+                local c = CheckBox(pg)
+                c:SetSize(24, 24)
+                c:SetPoint("TOPLEFT", 6, y)
+                c.label = Font(pg, "GameFontHighlight", 12)
+                c.label:SetPoint("LEFT", c, "RIGHT", 4, 0)
+                c.label:SetText(it[3])
+                c:SetScript("OnClick", function(self)
+                    ns.db[key] = self:GetChecked() and true or false
+                    Config.Changed()
+                end)
+                if it[4] then Tooltip(c, it[4]) end
+                widgets.checks[key] = c
+                y = y - 26
+            elseif kind == "step" then
+                local key, step, min, max = it[2], it[5], it[6], it[7]
+                local st = Stepper(pg, it[3], 330)
+                st.label:SetFontObject("GameFontHighlight")
+                st:SetPoint("TOPLEFT", 12, y - 2)
+                st.minus:SetScript("OnClick", function()
+                    ns.db[key] = math.max(min, ns.db[key] - step); Config.Changed()
+                end)
+                st.plus:SetScript("OnClick", function()
+                    ns.db[key] = math.min(max, ns.db[key] + step); Config.Changed()
+                end)
+                if it[4] then Tooltip(st, it[4]) end
+                st.fmt = it[8]
+                widgets.steppers[key] = st
+                y = y - 28
+            elseif kind == "button" then
+                local b = Button(pg, it[2], 160, 22)
+                b:SetPoint("TOPLEFT", 12, y - 2)
+                b:SetScript("OnClick", it[3])
+                y = y - 30
+            elseif kind == "blessings" then
+                widgets.blessings = {}
+                local col = 0
+                for _, c in ipairs(ns.Database.CLASSES) do
+                    if c ~= ns.Database.PET then
+                        local x, yy = 12 + col * 320, y
+                        local name = Font(pg, "GameFontHighlight", 12)
+                        name:SetPoint("TOPLEFT", x, yy - 5)
+                        name:SetWidth(90)
+                        name:SetJustifyH("LEFT")
+                        name:SetText(ClassName(c))
+                        name:SetTextColor(ClassColor(c))
+                        local b = Button(pg, "", 190, 22)
+                        b:SetPoint("TOPLEFT", x + 96, yy - 1)
+                        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                        b.icon = b:CreateTexture(nil, "OVERLAY")
+                        b.icon:SetSize(16, 16)
+                        b.icon:SetPoint("LEFT", 5, 0)
+                        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                        b:SetScript("OnClick", function(_, button)
+                            -- Auto, each blessing, then "NONE".
+                            local keys = { false }
+                            for _, cb in ipairs(Config.BlessingChoices()) do keys[#keys + 1] = cb.key end
+                            keys[#keys + 1] = "NONE"
+                            local cur, idx = ns.db.blessingFor[c] or false, 1
+                            for i, k in ipairs(keys) do if k == cur then idx = i end end
+                            idx = (idx - 1 + (button == "RightButton" and -1 or 1)) % #keys + 1
+                            ns.db.blessingFor[c] = keys[idx] or nil
+                            Config.Changed()
+                        end)
+                        Tooltip(b, L["Blessing cast on this class by the \"next buff\" button and key, and shown in color. Auto = Might for warriors and rogues, Wisdom for mana users (Kings if you lack it). None = no blessing counts for this class: they stay as grey options and never open the window."])
+                        b.class = c
+                        widgets.blessings[#widgets.blessings + 1] = b
+                        col = col + 1
+                        if col == 2 then col = 0; y = y - 28 end
+                    end
+                end
+                if col ~= 0 then y = y - 28 end
+            elseif kind == "key" then
+                local fs = Font(pg, "GameFontHighlight", 12)
+                fs:SetPoint("TOPLEFT", 12, y - 4)
+                fs:SetPoint("RIGHT", pg, "RIGHT", -16, 0)
+                fs:SetJustifyH("LEFT")
+                widgets.keyText = fs
+                y = y - 26
+            end
+        end
+        y = y - 12
+    end
+end
+
+local function BuildBuffsPage(buffs)
+    for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 186, L["Order"] }, { 238, L["Rank (left-click)"] },
+        { 366, L["Classes that receive it"] } }) do
+        local fs = Font(buffs, "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", c[1], 0)
+        fs:SetText(c[2])
+    end
+    local line = buffs:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 0, -15)
+    line:SetPoint("TOPRIGHT", -16, -15)
+
+    win.list = CreateFrame("Frame", nil, buffs)
+    win.list:SetPoint("TOPLEFT", 0, -20)
+    win.list:SetSize(CONTENT_W - 32, 380)
+
+    win.none = Font(buffs, "GameFontDisable")
+    win.none:SetPoint("TOP", win.list, "TOP", 0, -20)
+    win.none:SetText(L["No group buff known for this character."])
+
+    local note = Font(buffs, "GameFontDisableSmall")
+    note:SetPoint("BOTTOMLEFT", 0, 16)
+    note:SetPoint("BOTTOMRIGHT", -16, 16)
+    note:SetJustifyH("LEFT")
+    note:SetText(L["Blessings: the one chosen for the class in the Blessings page counts, the others are grey alternatives. Amplify/Dampen Magic: the first one in the list counts. Right-click = group version."])
 end
 
 function Options.Create()
@@ -516,11 +811,13 @@ function Options.Create()
     win:SetScript("OnDragStop", win.StopMovingOrSizing)
     if win.SetBackdrop then
         win:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            edgeSize = 24,
-            insets = { left = 6, right = 6, top = 6, bottom = 6 },
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
+        win:SetBackdropColor(0.06, 0.06, 0.07, 0.96)
+        win:SetBackdropBorderColor(0.45, 0.45, 0.5, 1)
     end
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "SmartGroupBuffOptions") end
 
@@ -529,144 +826,85 @@ function Options.Create()
     body:SetPoint("TOPLEFT")
     body:SetScript("OnShow", Options.Refresh)
 
-    local title = Font(win, "GameFontNormal")
-    title:SetPoint("TOP", 0, -14)
-    title:SetText("SmartGroupBuff - Options")
-
-    local close = Button(win, "X", 22, 20)
-    close:SetPoint("TOPRIGHT", -12, -10)
+    local ok, close = pcall(CreateFrame, "Button", nil, win, "UIPanelCloseButton")
+    if not ok or not close then close = Button(win, "X", 22, 20) end
+    close:SetPoint("TOPRIGHT", -4, -4)
     close:SetScript("OnClick", function() win:Hide() end)
 
-    -- Tabs: "General" and "Buffs".
-    local pages, tabs = {}, {}
-    local function SelectTab(name)
-        Options.tab = name
-        for n, pg in pairs(pages) do pg:SetShown(n == name) end
-        for n, t in pairs(tabs) do t:SetAlpha(n == name and 1 or 0.6) end
+    -- Left menu.
+    local side = body:CreateTexture(nil, "BACKGROUND", nil, 1)
+    side:SetColorTexture(0, 0, 0, 0.35)
+    side:SetPoint("TOPLEFT", 4, -4)
+    side:SetPoint("BOTTOMLEFT", 4, 4)
+    side:SetWidth(SIDE_W - 4)
+    local sep = body:CreateTexture(nil, "ARTWORK")
+    sep:SetColorTexture(1, 1, 1, 0.08)
+    sep:SetPoint("TOPLEFT", SIDE_W, -4)
+    sep:SetPoint("BOTTOMLEFT", SIDE_W, 4)
+    sep:SetWidth(1)
+
+    -- Header of the content area: logo, name, version, page intro.
+    local logo = body:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(32, 32)
+    logo:SetPoint("TOPLEFT", SIDE_W + 18, -16)
+    logo:SetTexture("Interface\\AddOns\\" .. ns.name .. "\\Media\\icon")
+    local title = Font(body, "GameFontNormalLarge", 18)
+    title:SetPoint("LEFT", logo, "RIGHT", 10, 2)
+    title:SetText("SmartGroupBuff")
+    local version = Font(body, "GameFontDisableSmall")
+    version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+    version:SetText("v" .. tostring(ns.version))
+    local intro = Font(body, "GameFontHighlightSmall")
+    intro:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -8)
+    intro:SetPoint("RIGHT", body, "RIGHT", -24, 0)
+    intro:SetJustifyH("LEFT")
+
+    local pages, navs = {}, {}
+    local function SelectTab(id)
+        Options.tab = id
+        for pid, pg in pairs(pages) do pg:SetShown(pid == id) end
+        for pid, nb in pairs(navs) do
+            local on = pid == id
+            nb.sel:SetShown(on)
+            nb.bar:SetShown(on)
+            if on then nb.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else nb.text:SetTextColor(0.85, 0.85, 0.85) end
+            if on then
+                intro:SetText(nb.intro .. "  |cff808080" .. L["Hover an option to see what it does."] .. "|r")
+            end
+        end
         Options.Refresh()
     end
-    for i, t in ipairs({ { "general", L["General"] }, { "buffs", L["Buffs"] } }) do
-        local name = t[1]
-        local pg = CreateFrame("Frame", nil, body)
-        pg:SetPoint("TOPLEFT", 0, -62)
-        pg:SetSize(WIN_W, WIN_H - 62)
-        pages[name] = pg
-        local tb = Button(body, t[2], 110, 22)
-        tb:SetPoint("TOPLEFT", 18 + (i - 1) * 114, -34)
-        tb:SetScript("OnClick", function() SelectTab(name) end)
-        tabs[name] = tb
-    end
     Options.SelectTab = SelectTab
-    local gen, buffs = pages.general, pages.buffs
 
-    -- General page: sections of checkboxes in two columns, then steppers.
-    widgets.checks = {}
-    local function Section(x, y, title, items)
-        local fs = Font(gen, "GameFontNormalSmall")
-        fs:SetPoint("TOPLEFT", x + 2, y)
-        fs:SetText(title)
-        y = y - 16
-        for _, t in ipairs(items) do
-            local key = t[1]
-            local c = CheckBox(gen, t[2])
-            c:SetPoint("TOPLEFT", x, y)
-            c:SetScript("OnClick", function(self)
-                ns.db[key] = self:GetChecked() and true or false
-                Config.Changed()
-            end)
-            if t[3] then Tooltip(c, t[3]) end
-            widgets.checks[key] = c
-            y = y - 22
-        end
-        return y - 10
+    widgets.checks, widgets.steppers = {}, {}
+    for i, p in ipairs(PAGES) do
+        local nb = CreateFrame("Button", nil, body)
+        nb:SetSize(SIDE_W - 20, 26)
+        nb:SetPoint("TOPLEFT", 12, -14 - (i - 1) * 30)
+        nb.sel = nb:CreateTexture(nil, "BACKGROUND")
+        nb.sel:SetAllPoints()
+        nb.sel:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.12)
+        nb.bar = nb:CreateTexture(nil, "ARTWORK")
+        nb.bar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+        nb.bar:SetPoint("TOPLEFT")
+        nb.bar:SetPoint("BOTTOMLEFT")
+        nb.bar:SetWidth(2)
+        local hl = nb:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.06)
+        nb.text = Font(nb, "GameFontHighlight", 13)
+        nb.text:SetPoint("LEFT", 12, 0)
+        nb.text:SetText(p.label)
+        nb.intro = p.intro
+        nb:SetScript("OnClick", function() SelectTab(p.id) end)
+        navs[p.id] = nb
+
+        local pg = CreateFrame("Frame", nil, body)
+        pg:SetPoint("TOPLEFT", SIDE_W + 18, -HEADER_H)
+        pg:SetSize(CONTENT_W - 18, WIN_H - HEADER_H)
+        pages[p.id] = pg
+        if p.sections then BuildPage(pg, p.sections) else BuildBuffsPage(pg) end
     end
-    local y = Section(16, 0, L["Window"], {
-        { "hidePresent", L["Only show buffs to apply"] },
-        { "showSolo", L["Also work when solo (not in a group)"] },
-        { "trackPets", L["Show pets (hunter, warlock)"] },
-        { "showTimers", L["Remaining time on the icons"] },
-        { "showRange", L["Red tint when out of range"] },
-        { "showProgress", L["Progress bar"] },
-        { "showNextBar", L["\"Next buff\" bar at the bottom"],
-            L["The key binding keeps working when the bar is hidden."] },
-        { "showTooltips", L["Tooltips on the icons"] },
-        { "locked", L["Lock the window position"] },
-        { "minimapButton", L["Show the minimap button"] },
-    })
-    Section(16, y, L["Chat messages"], {
-        { "notifyChat", L["Spell results in the chat"] },
-        { "explainBlocked", L["Explain cancelled clicks"],
-            L["E.g. \"Mark of the Wild already active on X\". The check itself always happens."] },
-        { "reagentWarn", L["Warn when a reagent runs low"] },
-        { "loginMessage", L["Message at login"] },
-    })
-    y = Section(330, 0, L["Automatic popup"], {
-        { "autoPopup", L["Open the window automatically"] },
-        { "autoHide", L["Close the window when everyone is buffed"] },
-        { "notifySound", L["Sound when the window opens"] },
-        { "notifyScreen", L["On-screen message when the window opens"] },
-        { "quietMounted", L["No automatic popup while mounted"] },
-        { "quietTaxi", L["... nor on a flight path"] },
-        { "quietResting", L["... nor in a city or an inn"] },
-    })
-
-    local function Step(label, tip, key, step, min, max, fmt)
-        local st = Stepper(gen, label, 250)
-        st:SetPoint("TOPLEFT", 334, y)
-        y = y - 24
-        st.minus:SetScript("OnClick", function()
-            ns.db[key] = math.max(min, ns.db[key] - step); Config.Changed()
-        end)
-        st.plus:SetScript("OnClick", function()
-            ns.db[key] = math.min(max, ns.db[key] + step); Config.Changed()
-        end)
-        if tip then Tooltip(st, tip) end
-        st.fmt = fmt
-        widgets.steppers[key] = st
-        return st
-    end
-    widgets.steppers = {}
-    Step(L["Refresh below"], L["The window reappears when a buff drops below this remaining time.\nFor short buffs, capped at a third of their duration."],
-        "threshold", 60, 0, 3600, function(v) return string.format("%g min", v / 60) end)
-    Step(L["Group version from"], L["The \"next buff\" button and key cast the group version (Gift of the Wild, Prayer of Fortitude, greater blessings...) when at least this many players in range need it. 0 = never."],
-        "groupMin", 1, 0, 40, function(v) return v > 0 and tostring(v) or L["never"] end)
-    Step(L["Reagent warning at"], L["Chat warning and red count when this many reagents or fewer are left."],
-        "reagentLow", 1, 0, 100, tostring)
-    Step(L["Window size"], nil, "scale", 0.1, 0.6, 1.6,
-        function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-
-    local reset = Button(gen, L["Recenter the window"], 140, 20)
-    reset:SetPoint("TOPLEFT", 338, y - 4)
-    reset:SetScript("OnClick", function()
-        ns.db.point = nil
-        ns.db.width = DEFAULTS.width
-        if ns.Interface then ns.Interface.ResetPosition() end
-    end)
-
-    -- Buffs page.
-    local header = Font(buffs, "GameFontNormalSmall")
-    header:SetPoint("TOPLEFT", 18, 0)
-    header:SetText(L["Your buffs (order = priority)"])
-    for _, c in ipairs({ { 0, L["Active"] }, { 52, L["Spell"] }, { 186, L["Order"] }, { 238, L["Rank (left-click)"] },
-        { 366, L["Classes that receive it"] } }) do
-        local fs = Font(buffs, "GameFontDisableSmall")
-        fs:SetPoint("TOPLEFT", 16 + c[1], -16)
-        fs:SetText(c[2])
-    end
-
-    win.list = CreateFrame("Frame", nil, buffs)
-    win.list:SetPoint("TOPLEFT", 16, -32)
-    win.list:SetSize(WIN_W - 32, WIN_H - 62 - 32 - 40)
-
-    win.none = Font(buffs, "GameFontDisable")
-    win.none:SetPoint("TOP", win.list, "TOP", 0, -20)
-    win.none:SetText(L["No group buff known for this character."])
-
-    local note = Font(buffs, "GameFontDisableSmall")
-    note:SetPoint("BOTTOMLEFT", 18, 16)
-    note:SetPoint("BOTTOMRIGHT", -18, 16)
-    note:SetJustifyH("LEFT")
-    note:SetText(L["Blessings (and Amplify/Dampen Magic): all are shown, the first one in the list for the class counts, the others are grey alternatives. Right-click = group version."])
 
     SelectTab(Options.tab or "general")
 end
@@ -708,11 +946,11 @@ ns.On("LOGIN", function()
         local w, h = self:GetWidth(), self:GetHeight()
         local scale = 1
         if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then
-            scale = math.min(1, w / WIN_W, h / (WIN_H - 30))
+            scale = math.min(1, w / WIN_W, h / WIN_H)
         end
         body:SetScale(scale)
         body:ClearAllPoints()
-        body:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 30) -- skip the empty title area
+        body:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
         body:Show()
         Options.Refresh()
     end)

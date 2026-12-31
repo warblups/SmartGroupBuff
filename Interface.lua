@@ -32,6 +32,7 @@ local rowNames = {}  -- fontstrings, one per displayed row
 local iconPool = {}  -- secure icon buttons (created out of combat only)
 local active = {}    -- icon buttons in use, in display order
 local pendingLayout, pendingShow, pendingHide = false, false, false
+local pendingStop = false -- a move/resize ended during combat: finish it after
 local manualOpen = false
 local lastNeeds = {}
 local anyNeeds = false
@@ -95,6 +96,8 @@ local STATE_TEXT = {
     unknown = { L["Unknown (auras hidden)"], 0.6, 0.6, 0.6 },
 }
 local MEMBER_TEXT = { dead = L["Dead"], offline = L["Offline"], gone = L["Gone"] }
+local REZ_NEEDED = { L["Dead: click to resurrect"], 1, 0.3, 0.3 }
+local REZ_PENDING = { L["Being resurrected"], 0.3, 1, 0.3 }
 
 local function ShowTooltip(btn)
     local m, b = btn.sgbMember, btn.sgbBuff
@@ -103,11 +106,23 @@ local function ShowTooltip(btn)
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
     GameTooltip:SetText(AM.SpellLabel(b), 1, 1, 1)
     GameTooltip:AddLine(MemberName(m), ClassColor(m.classFile))
+    if btn.sgbWatch then
+        local st, rem = BS.GetState(m, b)
+        local s = STATE_TEXT[st] or STATE_TEXT.unknown
+        GameTooltip:AddLine(s[1] .. ((rem and rem ~= INF) and (" - " .. FormatTime(rem)) or ""), s[2], s[3], s[4])
+        local cls = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[b.caster] or b.caster
+        GameTooltip:AddLine(string.format(L["Buff of another class (%s): shown for information"], cls), 0.6, 0.75, 1, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L["Click: tell the group who is missing it"], 0.8, 0.8, 0.8)
+        GameTooltip:Show()
+        return
+    end
     if m.isPet and m.owner then
         GameTooltip:AddLine(string.format(L["Pet of %s"], Val(m.owner.name) or m.owner.unit), 0.7, 0.7, 0.7)
     end
     local st, rem = BS.GetState(m, b)
     local s = STATE_TEXT[st] or STATE_TEXT.unknown
+    if b.rez then s = (st == "present") and REZ_PENDING or REZ_NEEDED end
     local time = (rem and rem ~= INF) and (" - " .. FormatTime(rem)) or ""
     GameTooltip:AddLine(s[1] .. time, s[2], s[3], s[4])
     local _, roles = BS.BuffRoles(m)
@@ -120,7 +135,7 @@ local function ShowTooltip(btn)
         end
     end
     local ms = BS.MemberStatus(m)
-    if MEMBER_TEXT[ms] then GameTooltip:AddLine(MEMBER_TEXT[ms], 0.6, 0.6, 0.6) end
+    if MEMBER_TEXT[ms] and not (b.rez and ms == "dead") then GameTooltip:AddLine(MEMBER_TEXT[ms], 0.6, 0.6, 0.6) end
     if not BS.InRange(m) then GameTooltip:AddLine(L["Out of range"], 1, 0.3, 0.3) end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Left-click: "] .. AM.SpellLabel(b) .. RankText(k.singleRank), 0.8, 0.8, 0.8)
@@ -189,6 +204,23 @@ local function PaintIcon(btn, m, b, inRange, status, role)
     local st, rem = BS.GetState(m, b)
     if ns.db.showRange == false then inRange = true end
     if ns.db.showTimers == false then rem = nil end
+    if btn.sgbWatch then
+        -- Another class's buff: muted, blue border when missing.
+        btn.icon:SetDesaturated(true)
+        btn.icon:SetVertexColor(1, 1, 1)
+        btn.mark:SetText(st == "unknown" and "?" or "")
+        if st == "missing" then
+            btn.icon:SetAlpha(0.8)
+            btn.border:SetColorTexture(0.25, 0.45, 1, 1)
+            btn.time:SetText("")
+        else
+            btn.icon:SetAlpha(0.3)
+            btn.border:SetColorTexture(0, 0, 0, 0.4)
+            btn.time:SetText(st == "present" and FormatTime(rem) or "")
+            btn.time:SetTextColor(0.6, 0.6, 0.6)
+        end
+        return
+    end
     if role == "alt" then
         if st == "expiring" then st = "present" end -- not ours to refresh
         if st ~= "present" then
@@ -201,7 +233,7 @@ local function PaintIcon(btn, m, b, inRange, status, role)
             return
         end
     end
-    btn.icon:SetDesaturated(st == "unknown" or status ~= "ok")
+    btn.icon:SetDesaturated(st == "unknown" or (status ~= "ok" and not (b.rez and status == "dead")))
     btn.icon:SetAlpha(st == "present" and 0.55 or 1)
     if inRange then btn.icon:SetVertexColor(1, 1, 1) else btn.icon:SetVertexColor(1, 0.35, 0.35) end
     btn.mark:SetText(st == "unknown" and "?" or "")
@@ -314,8 +346,10 @@ function UI.Layout()
     -- Rows to display.
     local rows, maxN = {}, 1
     local hidePresent = ns.db.hidePresent
-    for _, m in ipairs(UI.VisibleMembers()) do
-        local buffs = {}
+    local members = UI.VisibleMembers()
+    local watch = BS.WatchList(members)
+    for _, m in ipairs(members) do
+        local buffs, watched = {}, {}
         local list, roles = BS.BuffRoles(m)
         for _, b in ipairs(list) do
             -- "Missing only" mode: hide present buffs and the alternatives.
@@ -323,8 +357,18 @@ function UI.Layout()
                 buffs[#buffs + 1] = b
             end
         end
+        -- Other classes' buffs (read only), after the player's own; not on
+        -- dead members (they show their resurrection instead).
+        if BS.MemberStatus(m) ~= "dead" then
+            for _, b in ipairs(BS.WatchedFor(m, watch)) do
+                if not (hidePresent and BS.GetState(m, b) ~= "missing") then
+                    buffs[#buffs + 1] = b
+                    watched[b] = true
+                end
+            end
+        end
         if #buffs > 0 or (not hidePresent and #list > 0) then
-            rows[#rows + 1] = { m = m, buffs = buffs }
+            rows[#rows + 1] = { m = m, buffs = buffs, watched = watched }
             if #buffs > maxN then maxN = #buffs end
         end
     end
@@ -337,6 +381,7 @@ function UI.Layout()
 
     for _, btn in ipairs(active) do
         AM.Configure(btn, nil, nil)
+        btn.sgbWatch = nil
         btn:Hide()
     end
     for k in pairs(active) do active[k] = nil end
@@ -364,7 +409,13 @@ function UI.Layout()
             btn:ClearAllPoints()
             btn:SetSize(size, size)
             btn:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + NAME_W + (j - 1) * (size + GAP), y - (rowH - size) / 2)
-            AM.Configure(btn, row.m, b)
+            if row.watched[b] then
+                -- No spell: the click announces instead (ActionManager PreClick).
+                AM.Configure(btn, nil, nil)
+                btn.sgbMember, btn.sgbBuff, btn.sgbWatch = row.m, b, true
+            else
+                AM.Configure(btn, row.m, b)
+            end
             btn:Show()
             active[#active + 1] = btn
         end
@@ -465,14 +516,12 @@ function UI.Evaluate()
     local needs, new = {}, false
     anyNeeds = false
     for _, m in ipairs(UI.VisibleMembers()) do
-        if BS.MemberStatus(m) == "ok" then
-            for _, b in ipairs(BS.BuffsFor(m)) do
-                if BS.NeedsAction(BS.GetState(m, b)) then
-                    local k = m.key .. ":" .. b.key
-                    needs[k] = true
-                    anyNeeds = true
-                    if not lastNeeds[k] then new = true end
-                end
+        for _, b in ipairs(BS.BuffsFor(m)) do
+            if BS.Usable(m, b) and BS.NeedsAction(BS.GetState(m, b)) then
+                local k = m.key .. ":" .. b.key
+                needs[k] = true
+                anyNeeds = true
+                if not lastNeeds[k] then new = true end
             end
         end
     end
@@ -582,9 +631,13 @@ function UI.Create()
         self.sgbMoving = true
         self:StartMoving()
     end)
+    -- Stop only a move we started: StopMovingOrSizing on this frame (secure
+    -- children) is a blocked action once combat has begun.
     frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
+        if not self.sgbMoving then return end
         self.sgbMoving = nil
+        if InCombat() then pendingStop = true; return end
+        self:StopMovingOrSizing()
         SavePosition()
     end)
 
@@ -683,9 +736,15 @@ function UI.Create()
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnMouseDown", function()
-        if not InCombat() and not ns.db.locked then frame:StartSizing("RIGHT") end
+        if not InCombat() and not ns.db.locked then
+            frame.sgbSizing = true
+            frame:StartSizing("RIGHT")
+        end
     end)
     grip:SetScript("OnMouseUp", function()
+        if not frame.sgbSizing then return end
+        frame.sgbSizing = nil
+        if InCombat() then pendingStop = true; return end
         frame:StopMovingOrSizing()
         ns.db.width = frame:GetWidth()
         SavePosition()
@@ -769,6 +828,13 @@ end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if not frame then UI.Create() end
     if not frame then return end
+    if pendingStop then
+        pendingStop = false
+        frame:StopMovingOrSizing()
+        ns.db.width = frame:GetWidth()
+        SavePosition()
+        pendingLayout = true
+    end
     if pendingShow then
         pendingShow = false
         frame:Show()

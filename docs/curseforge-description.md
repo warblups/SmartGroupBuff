@@ -33,8 +33,10 @@ A small window pops up by itself when someone is missing a buff, or when a buff 
 - **Pets**: shown under their owner. Forever only accepts Thorns on pets, so that is the only buff offered for them
 - **Stays quiet** while mounted or on a flight path (and optionally in a rest area); the window comes back when you land
 - **Minimap button**: left-click for the window, right-click for the options, drag to move it
-- **Options** (also in *Options > AddOns > SmartGroupBuff*), in two tabs: **General** (every feature can be turned off: timers, range tint, progress bar, tooltips, chat messages, automatic popup…) and **Buffs** (tracked buffs, which classes receive each buff, rank to cast: max, based on the target's level, or fixed; priority)
-- **Paladin blessings**: all shown, only one counts per player, the others are one-click alternatives
+- **Resurrection on click**: a dead member shows your resurrection spell (Revive, Resurrection, Redemption, Ancestral Spirit; Rebirth optional) and the "next buff" key resurrects first
+- **Other classes' buffs (read only)**: Fortitude, Arcane Intellect, Mark of the Wild… that someone else in the group can cast are shown muted; click one to tell the group who is missing it
+- **Options** (also in *Options > AddOns > SmartGroupBuff*): a menu of pages (General, Display, Automatic popup, Spells & key, Chat messages, Blessings, Buffs). Every feature can be turned off; per buff: tracked or not, which classes receive it, rank to cast (max, based on the target's level, or fixed), priority
+- **Paladin blessings**: all shown for every player, only one counts (the one you gave, else the class's preferred blessing, set per class: Wisdom for casters, Might for warriors and rogues… or none), the others are one-click alternatives; a blessing already given by another paladin is not offered
 - Lightweight: no permanent loop, everything is driven by game events
 
 ### Supported classes
@@ -53,6 +55,8 @@ No spell is ever cast without your click. The addon only uses the secure buttons
 - `/sgb minimap`: show / hide the minimap button
 - `/sgb group 3`: players needed before the group version is used (0 = never)
 - `/sgb pets`: show / hide pets
+- `/sgb rez`: resurrection on click on / off
+- `/sgb others`: other classes' buffs on / off
 - `/sgb help`: all commands
 
 Available in **English** and **French** (follows your client's language; spell names always come from the game).
@@ -84,8 +88,10 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Familiers** : affichés sous leur maître. Forever n'accepte qu'Épines sur les familiers, c'est donc le seul buff proposé pour eux
 - **Reste discret** à cheval ou en vol (et, en option, en zone de repos) ; la fenêtre revient à l'atterrissage
 - **Bouton de minimap** : clic gauche pour la fenêtre, clic droit pour les options, glisser pour le déplacer
-- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*), en deux onglets : **Général** (chaque fonction peut être désactivée : durées, teinte de portée, barre de progression, infobulles, messages dans le chat, ouverture automatique…) et **Buffs** (buffs surveillés, classes qui reçoivent chaque buff, rang lancé : max, selon le niveau de la cible, ou fixe ; priorité)
-- **Bénédictions de paladin** : toutes affichées, une seule compte par joueur, les autres sont des alternatives en un clic
+- **Résurrection en un clic** : un membre mort affiche votre sort de résurrection (Ressusciter, Résurrection, Rédemption, Esprit ancestral ; Renaissance en option) et la touche « prochain buff » ressuscite en premier
+- **Buffs des autres classes (lecture seule)** : Robustesse, Intelligence des arcanes, Marque du fauve… qu'un autre membre peut lancer s'affichent en grisé ; un clic annonce au groupe qui ne l'a pas
+- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*) : un menu de pages (Général, Affichage, Ouverture automatique, Sorts et raccourci, Messages dans le chat, Bénédictions, Buffs). Chaque fonction peut être désactivée ; par buff : surveillé ou non, classes qui le reçoivent, rang lancé (max, selon le niveau de la cible, ou fixe), priorité
+- **Bénédictions de paladin** : toutes affichées pour chaque joueur, une seule compte (celle que vous avez posée, sinon la préférée de sa classe, réglable par classe : Sagesse pour les lanceurs de sorts, Puissance pour guerriers et voleurs… ou aucune), les autres sont des alternatives en un clic ; une bénédiction déjà posée par un autre paladin n'est pas proposée
 - Léger : aucune boucle permanente, tout est piloté par les événements du jeu
 
 ### Classes prises en charge
@@ -104,6 +110,8 @@ Aucun sort n'est lancé sans votre clic. L'addon utilise uniquement les boutons 
 - `/sgb minimap` : affiche / masque le bouton de minimap
 - `/sgb groupe 3` : nombre de joueurs à partir duquel la version de groupe est utilisée (0 = jamais)
 - `/sgb familiers` : affiche / masque les familiers
+- `/sgb rez` : résurrection en un clic activée / désactivée
+- `/sgb autres` : buffs des autres classes affichés / masqués
 - `/sgb help` : toutes les commandes
 
 Disponible en **français** et en **anglais** (selon la langue du client ; les noms de sorts viennent toujours du jeu).

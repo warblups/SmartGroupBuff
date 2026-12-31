@@ -90,60 +90,64 @@ Par défaut, l'addon ne s'occupe de rien quand vous êtes seul. Pour suivre auss
 
 Ouvrez-les avec l'**engrenage** de la fenêtre, `/sgb config`, ou le menu du jeu **Options > AddOns > SmartGroupBuff**.
 
-### Onglet Général
+Les pages sont dans le **menu à gauche**. Chaque fonction peut être désactivée : si quelque chose vous gêne, décochez-le. Survolez une option pour voir ce qu'elle fait.
 
-Chaque fonction peut être désactivée : si quelque chose vous gêne, décochez-le.
-
-**Fenêtre**
+### Page Général
 
 | Réglage | Effet |
 |---|---|
 | Afficher seulement les buffs à appliquer | Masque les buffs déjà en place et les options grises : fenêtre plus compacte |
 | Activer aussi en solo | Suit vos propres buffs hors groupe |
 | Afficher les familiers | Familiers de chasseur et de démoniste, sous leur maître (`/sgb familiers`) |
-| Temps restant sur les icônes | Le compte à rebours sous chaque icône |
-| Teinte rouge hors de portée | Icônes rougies et noms grisés quand un joueur est trop loin |
-| Barre de progression | La barre verte et le compteur « 3/8 » en haut |
-| Barre « prochain buff » en bas | Le bouton « prochain buff » et « Joueur suivant ». Le raccourci clavier marche même barre masquée |
-| Infobulles sur les icônes | Détails au survol |
 | Verrouiller la position de la fenêtre | Empêche de la déplacer ou de l'élargir par erreur |
 | Afficher le bouton de la minimap | `/sgb minimap` |
+| Taille de la fenêtre | Échelle de 60 % à 160 % |
+| Recentrer la fenêtre | Remet la fenêtre au centre |
 
-**Messages dans le chat**
+### Page Affichage
+
+| Réglage | Effet |
+|---|---|
+| Temps restant sur les icônes | Le compte à rebours sous chaque icône |
+| Teinte rouge hors de portée | Icônes rougies et noms grisés quand un joueur est trop loin |
+| Infobulles sur les icônes | Détails au survol |
+| Buffs des autres classes du groupe (lecture seule) | Robustesse, Intelligence des arcanes, Marque du fauve… qu'une autre classe du groupe peut lancer et pas vous : icône grisée, bord bleu s'il manque. Un clic écrit dans le chat de groupe qui ne l'a pas (au plus une fois toutes les 15 s). Ces icônes n'ouvrent jamais la fenêtre et ne comptent pas dans la progression (`/sgb autres`) |
+| Barre de progression | La barre verte et le compteur « 3/8 » en haut |
+| Barre « prochain buff » en bas | Le bouton « prochain buff » et « Joueur suivant ». Le raccourci clavier marche même barre masquée |
+
+### Page Ouverture automatique
+
+| Réglage | Effet |
+|---|---|
+| Ouvrir la fenêtre automatiquement / Fermer quand tout est buffé | Voir la [section 3](#3-ouverture-et-fermeture-automatiques) |
+| Renouveler sous | Le seuil de temps restant, de minute en minute |
+| Son / Message à l'écran | Notifications à l'ouverture automatique |
+| Pas d'ouverture automatique en monture / ni en vol / ni en ville ou à l'auberge | Idem |
+
+### Page Sorts et raccourci
+
+| Réglage | Effet |
+|---|---|
+| Touche actuelle | La touche assignée au « prochain buff ». Le raccourci n'est actif que si vous lui assignez une touche (Options > Raccourcis > AddOns) |
+| Version de groupe dès | Nombre de joueurs à portée à partir duquel « prochain buff » lance la version de groupe (0 = jamais) |
+| Résurrection des morts au clic | Un membre mort affiche votre sort de résurrection à la place de ses buffs (`/sgb rez`) |
+| Avertir quand un composant s'épuise | Message quand il reste peu de composants |
+| Alerte composants à | Nombre de composants sous lequel l'alerte se déclenche (0 = seulement quand il n'y en a plus) |
+
+### Page Messages dans le chat
 
 | Réglage | Effet |
 |---|---|
 | Résultat des sorts dans le chat | Messages « OK » / « Échec » |
 | Expliquer les clics annulés | Messages orange du type « Marque du fauve déjà actif sur X » (la vérification a lieu quand même) |
-| Avertir quand un composant s'épuise | Message quand il reste peu de composants |
-| Message à la connexion | La ligne « v0.7.0 chargé… » |
+| Message à la connexion | La ligne « v0.8.0 chargé… » |
 
-**Ouverture automatique**
-
-| Réglage | Effet |
-|---|---|
-| Ouvrir la fenêtre automatiquement / Fermer quand tout est buffé | Voir la [section 3](#3-ouverture-et-fermeture-automatiques) |
-| Son / Message à l'écran | Notifications à l'ouverture automatique |
-| Pas d'ouverture automatique en monture / ni en vol / ni en ville ou à l'auberge | Idem |
-
-**Réglages chiffrés**
-
-| Réglage | Effet |
-|---|---|
-| Renouveler sous | Le seuil de temps restant, de minute en minute |
-| Version de groupe dès | Nombre de joueurs à portée à partir duquel « prochain buff » lance la version de groupe (0 = jamais) |
-| Alerte composants à | Nombre de composants sous lequel l'alerte se déclenche (0 = seulement quand il n'y en a plus) |
-| Taille de la fenêtre | Échelle de 60 % à 160 % |
-| Recentrer la fenêtre | Remet la fenêtre au centre |
-
-Le raccourci clavier, lui, n'est actif que si vous lui assignez une touche.
-
-### Onglet Buffs
+### Page Buffs
 
 Une ligne par buff que votre personnage connaît :
 
 - **Case Actif** : surveiller ou non ce buff.
-- **Flèches ^ / v** : **ordre de priorité**. Il décide de l'ordre des icônes, de l'ordre du bouton « prochain buff », et, pour les bénédictions, de celle qui compte pour chaque classe.
+- **Flèches ^ / v** : **ordre de priorité**. Il décide de l'ordre des icônes et de l'ordre du bouton « prochain buff ». Pour les bénédictions, celle qui compte se règle dans la page **Bénédictions**.
 - **Rang (clic gauche)** :
   - **Max** : le rang le plus haut (par défaut) ;
   - **Auto (niveau)** : le rang le plus haut que le niveau de la cible permet (règle classique : niveau du sort ≤ niveau de la cible + 10). Pratique pour buffer des joueurs de bas niveau ;
@@ -151,26 +155,33 @@ Une ligne par buff que votre personnage connaît :
   - Le clic droit (version de groupe) lance toujours le rang le plus haut.
 - **Boutons de classe** (Gu, Pa, Ch, Vo, Pr, Sh, Ma, Dé, Dr, Fa = familiers) : les classes qui reçoivent ce buff. Coloré = la classe le reçoit, gris = ignorée. Survolez un bouton pour voir le nom de la classe.
 
-Valeurs par défaut des classes : Intelligence des arcanes et Esprit divin pour les classes à mana, Puissance pour les guerriers et les voleurs, Sagesse pour les classes à mana, Cri de guerre pour les classes au corps à corps, les autres buffs pour tout le monde.
+Valeurs par défaut des classes : Intelligence des arcanes et Esprit divin pour les classes à mana, Cri de guerre pour les classes au corps à corps, les bénédictions et les autres buffs pour tout le monde.
 
 ## 5. Paladin : les bénédictions
 
 Un paladin ne peut garder qu'**une seule de ses bénédictions** sur un même joueur : en lancer une autre remplace la précédente. L'addon en tient compte :
 
-- **Toutes vos bénédictions** utiles à la classe du joueur s'affichent sur sa ligne.
-- **Une seule compte** : la vôtre si vous en avez déjà mis une, sinon la première de votre liste de priorité que le joueur n'a pas encore. Elle s'affiche normalement (rouge si elle manque).
-- **Les autres sont des options grises** : elles ne bloquent ni la progression ni la fermeture automatique. Cliquer dessus lance cette bénédiction **à la place** de la vôtre (la bulle d'aide le rappelle).
-- **Bénédiction d'un autre paladin** : elle s'affiche comme active mais ne compte pas pour vous ; l'addon vous propose alors une bénédiction **différente**, pour vous compléter.
+- **Toutes vos bénédictions** s'affichent sur la ligne de chaque joueur, quelle que soit sa classe.
+- **Une seule compte** : celle que vous avez déjà mise si c'est le cas (même si ce n'est pas la préférée : votre choix est respecté), sinon la **bénédiction préférée de sa classe**. Elle s'affiche normalement (rouge si elle manque), c'est elle que lancent le bouton et la touche « prochain buff ».
+- **Les autres sont des options grises** : elles ne bloquent ni la progression ni la fermeture automatique. Cliquer dessus lance cette bénédiction **à la place** de la vôtre, et c'est alors elle qui compte.
+- **Bénédiction d'un autre paladin** : elle n'est **pas proposée** (vous ne pouvez pas la remplacer utilement) ; l'addon vous propose une bénédiction **différente**, pour compléter. Si le joueur a déjà toutes vos bénédictions d'autres paladins, rien n'est affiché pour lui.
 
-Exemple avec Puissance, Sagesse et Rois connus, ordre par défaut :
+### Page Bénédictions (options)
+
+| Réglage | Effet |
+|---|---|
+| Afficher aussi les autres bénédictions | Les options grises. Décoché : seule la bénédiction qui compte s'affiche |
+| Masquer les bénédictions déjà données par un autre paladin | Décoché : elles s'affichent, comme actives, en option |
+| Bénédiction préférée par classe | Un bouton par classe : clic gauche = suivante, clic droit = précédente. **Auto** = Puissance pour les guerriers et les voleurs, Sagesse pour les classes à mana (Rois si vous ne connaissez pas la bonne). **Aucune** = aucune bénédiction ne compte pour cette classe : elles restent en options grises et n'ouvrent jamais la fenêtre (pratique à bas niveau, quand vous n'avez que Puissance). Une bénédiction que vous leur donnez compte quand même |
+
+Exemple avec Puissance, Sagesse et Rois connus, réglages par défaut :
 
 | Joueur | Affichage |
 |---|---|
-| Guerrier sans bénédiction | Puissance en rouge, Rois en option grise |
-| Guerrier avec **votre** Rois | Rois actif (compte), Puissance en option |
-| Prêtre avec la Sagesse d'un autre paladin | Sagesse active (de l'autre), Rois à appliquer |
-
-Pour changer la bénédiction par défaut d'une classe, utilisez l'**ordre** et les **boutons de classe** dans les options. Par exemple, montez Rois en tête pour la donner à tout le monde.
+| Guerrier sans bénédiction | Puissance en rouge, Sagesse et Rois en options grises |
+| Guerrier avec **votre** Rois | Rois actif (compte), Puissance et Sagesse en options |
+| Prêtre avec la Sagesse d'un autre paladin | Rois à appliquer, Puissance en option (Sagesse n'est pas proposée) |
+| Mage, préférée réglée sur Rois | Rois en rouge, Puissance et Sagesse en options |
 
 La même logique s'applique à **Amplification / Atténuation de la magie** (mage).
 
@@ -178,6 +189,7 @@ La même logique s'applique à **Amplification / Atténuation de la magie** (mag
 
 - **Combat** : le jeu interdit aux addons de modifier les boutons de sort en combat. La fenêtre continue d'afficher les états et les temps, mais l'ajout de membres, l'ouverture, la fermeture et la taille attendent la fin du combat. Les clics restent possibles sur les icônes déjà affichées.
 - **Familiers** : ils apparaissent sous leur maître, précédés de « > ». Sur Forever, le jeu refuse les buffs de classe sur les familiers (« Cible incorrecte », c'est voulu par Blizzard) : seule **Épines** passe encore, c'est donc le seul buff proposé pour eux. Un familier n'apparaît que si vous connaissez Épines.
+- **Morts** : si vous savez ressusciter (druide : Ressusciter, prêtre : Résurrection, paladin : Rédemption, chaman : Esprit ancestral), l'icône du sort remplace les buffs d'un membre mort. Cliquez dessus pour le ressusciter ; la touche « prochain buff » s'occupe des morts avant les buffs. Si quelqu'un est déjà en train de le ressusciter, l'icône passe au vert. **Renaissance** (utilisable en combat, 30 min de recharge, une graine) est désactivée par défaut : cochez-la dans la page Buffs. En combat, l'icône n'apparaît qu'à la fin du combat (règle du jeu). Les familiers morts ne sont pas gérés : le jeu les retire du groupe.
 - **Raid** : tous les membres du raid sont listés. Le Cri de guerre n'est proposé que pour **votre** sous-groupe.
 - **Buffs sans cible** (Cri de guerre) : un clic sur n'importe quelle icône lance le sort, qui touche tout votre groupe.
 - **Plusieurs rangs** : un buff est reconnu quel que soit son rang et quel que soit le joueur qui l'a posé.

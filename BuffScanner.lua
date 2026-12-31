@@ -145,8 +145,22 @@ function BS.Threshold(info)
     return t
 end
 
+local function Call(fn, unit)
+    if type(fn) ~= "function" then return nil end
+    local ok, r = pcall(fn, unit)
+    if not ok then return nil end
+    return Val(r)
+end
+
 -- state, remaining seconds (nil when not present)
+-- Resurrection: "missing" while the member is dead, "present" once alive or
+-- while someone is already resurrecting them.
 function BS.GetState(m, b)
+    if b.rez then
+        if Call(UnitIsDeadOrGhost, m.unit) ~= true then return "present" end
+        if Call(UnitHasIncomingResurrection, m.unit) == true then return "present" end
+        return "missing"
+    end
     local u = BS.units[m.unit]
     if not u then return "unknown" end
     local info = u.auras[b.key]
@@ -157,13 +171,6 @@ function BS.GetState(m, b)
     end
     if u.secret then return "unknown" end
     return "missing"
-end
-
-local function Call(fn, unit)
-    if type(fn) ~= "function" then return nil end
-    local ok, r = pcall(fn, unit)
-    if not ok then return nil end
-    return Val(r)
 end
 
 -- "ok", "dead", "offline" or "gone"
@@ -179,6 +186,8 @@ end
 function BS.InRange(m)
     if m.isPlayer then return true end
     local spell = SM.rangeSpell
+    -- A buff spell is not valid on a dead unit: use the resurrection spell.
+    if SM.rezSpell and Call(UnitIsDeadOrGhost, m.unit) == true then spell = SM.rezSpell end
     if spell and C_Spell and type(C_Spell.IsSpellInRange) == "function" then
         local ok, r = pcall(C_Spell.IsSpellInRange, spell, m.unit)
         if ok then
@@ -212,12 +221,28 @@ end
 -- In an exclusive family the main one is the player's own active buff if
 -- any, else the first one (priority order) the member has from nobody; if
 -- the member already has all of them from other casters, none is main.
+-- Paladin blessings: a blessing the member already has from another paladin
+-- is not offered (db.blessingHideTaken); the main one is the class's
+-- preferred blessing (Config.PreferredBlessing) when free; the others are
+-- listed only with db.blessingAlts.
+-- Resurrection spells replace the buffs of a dead member (other than the
+-- player and pets) when the option is on and one is known and enabled.
 function BS.BuffRoles(m)
     local list, roles, families = {}, {}, {}
     local Config = ns.Config
+    local rezTarget = ns.db and ns.db.showRez ~= false and not m.isPlayer and not m.isPet
+        and BS.MemberStatus(m) == "dead"
+    local candidates, hasRez = {}, false
     for _, b in ipairs(Config.OrderedKnown()) do
         if Config.IsEnabled(b) and Config.AppliesTo(b, m.classFile)
-            and (not b.party or SameSubgroup(m)) and (not b.self or m.isPlayer) then
+            and (not b.party or SameSubgroup(m)) and (not b.self or m.isPlayer)
+            and (not b.rez or rezTarget) then
+            candidates[#candidates + 1] = b
+            if b.rez then hasRez = true end
+        end
+    end
+    for _, b in ipairs(candidates) do
+        if b.rez or not hasRez then
             list[#list + 1] = b
             if b.exclusive then
                 local f = families[b.exclusive]
@@ -229,7 +254,18 @@ function BS.BuffRoles(m)
         end
     end
     local u = BS.units[m.unit]
-    for _, f in pairs(families) do
+    local db = ns.db or {}
+    local drop = {}
+    for fam, f in pairs(families) do
+        local bless = fam == "BLESSING"
+        local function Free(b) return not u or u.secret or not u.auras[b.key] or u.mine[b.key] end
+        if bless and db.blessingHideTaken ~= false then
+            local kept = {}
+            for _, b in ipairs(f) do
+                if Free(b) then kept[#kept + 1] = b else drop[b] = true end
+            end
+            f = kept
+        end
         local main
         if u then
             for _, b in ipairs(f) do
@@ -237,13 +273,53 @@ function BS.BuffRoles(m)
             end
         end
         if not main then
+            local free = {}
             for _, b in ipairs(f) do
-                if not u or u.secret or not u.auras[b.key] then main = b; break end
+                if not u or u.secret or not u.auras[b.key] then free[#free + 1] = b end
             end
+            if bless then main = Config.PreferredBlessing(m.classFile, free) else main = free[1] end
         end
-        for _, b in ipairs(f) do roles[b] = (b == main) and "main" or "alt" end
+        for _, b in ipairs(f) do
+            roles[b] = (b == main) and "main" or "alt"
+            if bless and b ~= main and db.blessingAlts == false then drop[b] = true end
+        end
+    end
+    if next(drop) then
+        local kept = {}
+        for _, b in ipairs(list) do
+            if drop[b] then roles[b] = nil else kept[#kept + 1] = b end
+        end
+        list = kept
     end
     return list, roles
+end
+
+-- Buffs of other classes, read only (db.showOthers): the raid-wide buffs
+-- (those with a group variant, blessings excepted) that the player can not
+-- cast but another member's class can. Never counted for the progress, the
+-- popup or "next buff". List for the current roster, in Database order.
+function BS.WatchList(members)
+    if not ns.db or ns.db.showOthers == false then return {} end
+    local classes = {}
+    for _, m in ipairs(members or GM.members) do
+        local c = Val(m.classFile)
+        if c and not m.isPlayer and not m.isPet then classes[c] = true end
+    end
+    local out = {}
+    for _, b in ipairs(DB.buffs) do
+        if b.group and not b.exclusive and not b.known and classes[b.caster] then out[#out + 1] = b end
+    end
+    return out
+end
+
+-- Watched buffs shown for a member (from BS.WatchList).
+function BS.WatchedFor(m, watch)
+    local out = {}
+    if m.isPet then return out end
+    for _, b in ipairs(watch) do
+        if ns.Config.AppliesTo(b, m.classFile) then out[#out + 1] = b end
+    end
+    return out
 end
 
 -- Buffs that count for a member (role "main"), in priority order.
@@ -268,6 +344,12 @@ end
 local function NeedsAction(state) return state == "missing" or state == "expiring" end
 BS.NeedsAction = NeedsAction
 
+-- Can the player act on (m, b) now? Living members; dead ones for resurrection.
+function BS.Usable(m, b)
+    local st = BS.MemberStatus(m)
+    return st == "ok" or (b.rez and st == "dead") or false
+end
+
 -- Does anyone usable in the group need this buff? (group variant clicks)
 function BS.AnyoneNeeds(b, members)
     for _, m in ipairs(members or GM.members) do
@@ -284,8 +366,8 @@ end
 function BS.Progress(members)
     local done, total = 0, 0
     for _, m in ipairs(members) do
-        if BS.MemberStatus(m) == "ok" then
-            for _, b in ipairs(BS.BuffsFor(m)) do
+        for _, b in ipairs(BS.BuffsFor(m)) do
+            if BS.Usable(m, b) then
                 total = total + 1
                 if BS.GetState(m, b) == "present" then done = done + 1 end
             end
@@ -295,7 +377,7 @@ function BS.Progress(members)
 end
 
 -- First (member, buff) needing action, starting from the member whose key is
--- startKey; members in range are preferred.
+-- startKey; resurrections first, then members in range are preferred.
 function BS.FindNext(members, startKey)
     local n = #members
     if n == 0 then return nil end
@@ -305,13 +387,17 @@ function BS.FindNext(members, startKey)
             if m.key == startKey then start = i; break end
         end
     end
-    for pass = 1, 2 do
+    -- Passes: rez in range, rez anywhere, buffs in range, buffs anywhere.
+    for pass = 1, 4 do
+        local rezOnly, rangeOnly = pass <= 2, pass % 2 == 1
         for k = 0, n - 1 do
             local m = members[(start - 1 + k) % n + 1]
-            if BS.MemberStatus(m) == "ok" and (pass == 2 or BS.InRange(m)) then
+            if not rangeOnly or BS.InRange(m) then
                 for _, b in ipairs(BS.BuffsFor(m)) do
-                    local st = BS.GetState(m, b)
-                    if NeedsAction(st) then return m, b, st end
+                    if (b.rez or not rezOnly) and BS.Usable(m, b) then
+                        local st = BS.GetState(m, b)
+                        if NeedsAction(st) then return m, b, st end
+                    end
                 end
             end
         end
@@ -431,4 +517,10 @@ ns.RegisterEvent("UNIT_HEALTH", function(_, unit)
         BS.Changed()
     end
     deadState[unit] = dead
+end)
+
+-- Someone started or stopped resurrecting a member: the rez icon changes.
+ns.RegisterEvent("INCOMING_RESURRECT_CHANGED", function(_, unit)
+    if IsSecret(unit) or type(unit) ~= "string" then return end
+    if BS.byUnit[RosterUnit(unit)] then BS.Changed() end
 end)

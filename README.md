@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.6.0 (bêta).** La fenêtre, la détection et les clics fonctionnent en jeu. Les options, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.8.0 (bêta).** La fenêtre, la détection, les clics, le raccourci et les options fonctionnent en jeu. La résurrection, les buffs des autres classes, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -16,11 +16,13 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Raccourci clavier « prochain buff »** (Options > Raccourcis > AddOns) : un appui = un buff, même fenêtre fermée. Deuxième raccourci pour la version de groupe.
 - **Version de groupe automatique** : le bouton et le raccourci « prochain buff » lancent Don du fauve, Prière de robustesse, une bénédiction supérieure… dès que 3 joueurs à portée (réglable) en ont besoin, sinon la version individuelle.
 - **Familiers** (chasseur, démoniste) affichés sous leur maître, pour Épines : sur Forever, les autres buffs de classe sont refusés sur les familiers (« Cible incorrecte », choix de Blizzard).
+- **Résurrection au clic** : un membre mort affiche votre sort de résurrection (Ressusciter, Résurrection, Rédemption, Esprit ancestral) à la place de ses buffs ; la touche « prochain buff » ressuscite en premier. Renaissance (combat, graine) s'active à part.
+- **Buffs des autres classes** (lecture seule) : Robustesse, Intelligence des arcanes, Marque du fauve… qu'une autre classe du groupe peut lancer s'affichent en grisé, bord bleu s'ils manquent. Un clic dit au groupe qui ne les a pas.
 - **Composants** : stock affiché dans l'infobulle, avertissement quand il reste 5 composants ou moins, clic bloqué avec un message clair quand il n'y en a plus.
 - **Ouverture automatique** quand un buff manque ou passe sous un seuil réglable (5 min par défaut), **fermeture automatique** quand tout est fait. Pas d'ouverture en monture ni en vol (et, au choix, en ville) : la fenêtre revient en douceur ensuite.
 - **Tout se désactive** : chaque fonction (temps restants, portée, barre de progression, barre « prochain buff », infobulles, messages, familiers, alertes, ouverture automatique…) a sa case dans les options.
 - **Panneau d'options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou rang fixe), ordre de priorité, notifications, taille et verrouillage de la fenêtre.
-- **Bénédictions de paladin gérées intelligemment** : toutes s'affichent, une seule compte par joueur, les autres sont des options en un clic.
+- **Bénédictions de paladin gérées intelligemment** : toutes s'affichent pour chaque joueur, une seule compte (celle que vous avez posée, sinon la préférée de sa classe, réglable : Sagesse pour mages/prêtres/démonistes…), les autres sont des options en un clic ; celles déjà posées par un autre paladin ne sont pas proposées.
 - **Léger** : aucune boucle permanente, tout est déclenché par les événements du jeu.
 
 ## Classes et buffs pris en charge
@@ -75,6 +77,8 @@ Le guide complet est dans **[GUIDE.md](GUIDE.md)**.
 | `/sgb lock` | Verrouille / déverrouille la position de la fenêtre |
 | `/sgb groupe 3` (ou `group`) | « Prochain buff » lance la version de groupe dès 3 joueurs concernés (0 = jamais) |
 | `/sgb familiers` (ou `pets`) | Affiche / masque les familiers |
+| `/sgb rez` | Active / désactive la résurrection au clic |
+| `/sgb autres` (ou `others`) | Affiche / masque les buffs des autres classes |
 | `/sgb minimap` | Affiche / masque le bouton de la minimap (clic gauche : fenêtre, clic droit : options, glisser : déplacer) |
 | `/sgb buff [clé]` | Liste vos buffs, ou active/désactive un buff (ex. `/sgb buff THORNS`) |
 | `/sgb reset` | Replace la fenêtre au centre de l'écran |

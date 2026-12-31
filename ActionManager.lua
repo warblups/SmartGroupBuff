@@ -136,6 +136,16 @@ local function Validate(btn, isGroup)
         return false, string.format(L["%s is no longer in the group"], MemberName(m))
     end
     local status = BS.MemberStatus(m)
+    if b.rez then
+        if status == "offline" then return false, string.format(L["%s is offline"], MemberName(m)) end
+        if status ~= "dead" then return false, string.format(L["%s is alive"], MemberName(m)) end
+        if BS.GetState(m, b) == "present" then
+            return false, string.format(L["%s is already being resurrected"], MemberName(m))
+        end
+        local item, count, itemName = SM.Reagent(b, false)
+        if item and count == 0 then return false, string.format(L["No reagent: %s"], itemName) end
+        return true
+    end
     if status == "dead" then return false, string.format(L["%s is dead"], MemberName(m)) end
     if status == "offline" then return false, string.format(L["%s is offline"], MemberName(m)) end
     local item, count, itemName = SM.Reagent(b, isGroup and not b.party)
@@ -148,10 +158,38 @@ local function Validate(btn, isGroup)
     return true
 end
 
+-- Watched buff of another class: tell the group who is missing it (party
+-- or raid chat, explicit click, at most once per buff every 15 s).
+local lastAnnounce = {}
+function AM.Announce(b)
+    if not b then return end
+    local now = GetTime()
+    if lastAnnounce[b.key] and now - lastAnnounce[b.key] < 15 then return end
+    local names = {}
+    for _, m in ipairs(GM.members) do
+        if not m.isPet and BS.MemberStatus(m) == "ok" and ns.Config.AppliesTo(b, m.classFile)
+            and BS.GetState(m, b) == "missing" then
+            names[#names + 1] = MemberName(m)
+        end
+    end
+    local label = AM.SpellLabel(b, false)
+    if #names == 0 then ns.Out(string.format(L["%s: nobody needs it"], label)); return end
+    local text = string.format(L["Missing %s: %s"], label, table.concat(names, ", "))
+    local channel = (IsInRaid and IsInRaid()) and "RAID" or ((IsInGroup and IsInGroup()) and "PARTY" or nil)
+    local locked = C_ChatInfo and type(C_ChatInfo.InChatMessagingLockdown) == "function"
+        and C_ChatInfo.InChatMessagingLockdown()
+    if channel and not locked and type(SendChatMessage) == "function" and pcall(SendChatMessage, text, channel) then
+        lastAnnounce[b.key] = now
+    else
+        ns.Out(text) -- solo, or chat unavailable: only for you
+    end
+end
+
 local function PreClick(self, mouse, down)
     -- Key button: a key press sends a down and an up click; only the down
     -- one casts (useOnKeyDown), the other must not validate/report twice.
     if self.sgbKeyButton and not down then return end
+    if self.sgbWatch then AM.Announce(self.sgbBuff); return end
     local b = self.sgbBuff or {}
     local isGroup = b.party or self.sgbGroup or (mouse == "RightButton" and GroupSpell(b) ~= nil)
     if not InCombat() then

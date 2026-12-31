@@ -15,6 +15,7 @@ local SM = {}
 ns.SpellManager = SM
 SM.known = {}        -- buff definitions the player can cast, in Database order
 SM.rangeSpell = nil  -- a known friendly spell name, used for range checks
+SM.rezSpell = nil    -- a known resurrection spell name (range to dead members)
 
 local function IsKnown(id)
     for _, fn in ipairs({ "IsPlayerSpell", "IsSpellKnown" }) do
@@ -105,7 +106,7 @@ function SM.Refresh()
     DB.Init()
     local book = ScanSpellBook()
     for k in pairs(SM.known) do SM.known[k] = nil end
-    SM.rangeSpell = nil
+    SM.rangeSpell, SM.rezSpell = nil, nil
     for _, b in ipairs(DB.buffs) do
         local k = {}
         k.singleId, k.singleName, k.singleRank, k.singleRanks = BestRank(book, b.singleName, b.single)
@@ -117,7 +118,11 @@ function SM.Refresh()
         if k.singleId or k.groupId then
             b.known = k
             SM.known[#SM.known + 1] = b
-            SM.rangeSpell = SM.rangeSpell or k.singleName
+            if b.rez then
+                SM.rezSpell = SM.rezSpell or k.singleName
+            else
+                SM.rangeSpell = SM.rangeSpell or k.singleName
+            end
         else
             b.known = nil
         end

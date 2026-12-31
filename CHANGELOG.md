@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 (2026-12-31)
+
+- **Resurrection on click**: a dead member shows your resurrection spell (druid Revive, priest Resurrection, paladin Redemption, shaman Ancestral Spirit) in place of their buffs; the "next buff" button and key resurrect first. Turns green while someone is already resurrecting them. Option in the General tab, `/sgb rez`.
+- **Rebirth** can be enabled in the Buffs tab (off by default: combat resurrection with a cooldown and a seed per rank).
+- **Other classes' buffs (read only)**: Fortitude, Arcane Intellect, Mark of the Wild… that a class in the group can cast and you can not are shown muted, with a blue border when missing. Click one to tell the group (party/raid chat) who is missing it. They never open the window nor count in the progress. Option in the Display page, `/sgb others`.
+- **Paladin blessings**: every blessing is offered to every class; the one that counts is the one you gave, else the class's **preferred blessing**, set per class in the new **Blessings** page (Auto = Might for warriors and rogues, Wisdom for mana users; None = no blessing expected for that class). A blessing the player already has from another paladin is no longer offered. Both behaviours can be turned off in that page.
+- **New options window**: a menu of pages on the left (General, Display, Automatic popup, Spells & key, Chat messages, Blessings, Buffs), larger text, the current key binding shown.
+- Fix: releasing the window (move or resize) after combat had started could cause "Interface action failed because of an AddOn"; it now ends after combat.
+- When the game blocks an action of SmartGroupBuff, the chat says which one (the game's message does not name the addon).
+
 ## 0.7.0 (2026-12-29)
 
 - **Key binding**: *Options > Key Bindings > AddOns > SmartGroupBuff* casts the next missing buff with one key, even with the window closed (left = next buff, a second binding = group version).
