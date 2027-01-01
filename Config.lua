@@ -7,6 +7,13 @@
 --   classes  overrides of the Database target classes
 --   rank     nil = highest, "auto" = by target level, number = fixed rank
 -- Priority: db.order = list of buff keys (missing keys keep Database order).
+--
+-- Profiles (0.9.0): SmartGroupBuffProfiles (account-wide) = { profiles =
+-- { [name] = settings } }. A character using a profile (charDB.profile)
+-- reads and writes its settings there; ns.db is a proxy that routes the
+-- per-character keys (CHAR_KEYS: window position, minimap, debug log) to
+-- the character's own table and everything else to the active profile, or
+-- to the character's own table when it uses no profile.
 
 local _, ns = ...
 local L = ns.L
@@ -38,6 +45,8 @@ local DEFAULTS = {
     showProgress = true, -- progress bar and count in the header
     showNextBar = true,  -- "next buff" button + "next player" at the bottom
     showTooltips = true, -- icon tooltips
+    showClassIcons = true, -- class emblem before the names
+    pulseNext = true,    -- pulsing halo on the "next buff" button
     explainBlocked = true, -- chat message when a click is cancelled
     loginMessage = true, -- "vX loaded" line at login
     showRez = true,      -- resurrection icon on dead members
@@ -54,12 +63,110 @@ local DEFAULTS = {
 }
 ns.DEFAULT_WIDTH = DEFAULTS.width
 
+local CHAR_KEYS = { point = true, width = true, minimapAngle = true, minimapIcon = true,
+    log = true, debug = true, profile = true }
+local charDB, store
+
+local function FillDefaults(t, charOnly)
+    for k, v in pairs(DEFAULTS) do
+        if t[k] == nil and (charOnly == nil or (CHAR_KEYS[k] and true or false) == charOnly) then
+            t[k] = (type(v) == "table") and {} or v
+        end
+    end
+end
+
+-- Table holding the shared settings: the active profile, else the character's.
+local function Shared()
+    local p = charDB.profile and store.profiles[charDB.profile]
+    return p or charDB
+end
+
+local proxy = setmetatable({}, {
+    __index = function(_, k)
+        if CHAR_KEYS[k] then return charDB[k] end
+        return Shared()[k]
+    end,
+    __newindex = function(_, k, v)
+        if CHAR_KEYS[k] then charDB[k] = v else Shared()[k] = v end
+    end,
+})
+
+local function CopyTable(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = CopyTable(v) end
+    return out
+end
+
+-- Copy of the shared settings currently in use (no per-character keys).
+local function SharedSnapshot()
+    local out = {}
+    for k, v in pairs(Shared()) do
+        if not CHAR_KEYS[k] then out[k] = CopyTable(v) end
+    end
+    return out
+end
+
+function Config.ProfileName() return charDB and charDB.profile or nil end
+
+function Config.ProfileNames()
+    local out = {}
+    for name in pairs(store and store.profiles or {}) do out[#out + 1] = name end
+    table.sort(out)
+    return out
+end
+
+local function SettingsSwapped() Config.Changed() end
+
+-- Use a profile (nil = this character's own settings). False if unknown.
+function Config.UseProfile(name)
+    if name ~= nil and not store.profiles[name] then return false end
+    charDB.profile = name
+    if name then FillDefaults(store.profiles[name], false) end
+    SettingsSwapped()
+    return true
+end
+
+-- New profile from the settings in use, then use it. False if the name is taken.
+function Config.CreateProfile(name)
+    name = name and name:match("^%s*(.-)%s*$")
+    if not name or name == "" or store.profiles[name] then return false end
+    store.profiles[name] = SharedSnapshot()
+    return Config.UseProfile(name)
+end
+
+-- Delete a profile; characters using it go back to their own settings.
+function Config.DeleteProfile(name)
+    if not (name and store.profiles[name]) then return false end
+    store.profiles[name] = nil
+    if charDB.profile == name then charDB.profile = nil end
+    SettingsSwapped()
+    return true
+end
+
+-- Copy a profile's settings into this character's own settings.
+function Config.CopyProfileToCharacter(name)
+    local p = name and store.profiles[name]
+    if not p then return false end
+    for k, v in pairs(p) do
+        if not CHAR_KEYS[k] then charDB[k] = CopyTable(v) end
+    end
+    charDB.profile = nil
+    SettingsSwapped()
+    return true
+end
+
 ns.On("READY", function()
     SmartGroupBuffDB = SmartGroupBuffDB or {}
-    local db = SmartGroupBuffDB
-    for k, v in pairs(DEFAULTS) do
-        if db[k] == nil then db[k] = (type(v) == "table") and {} or v end
-    end
+    SmartGroupBuffProfiles = SmartGroupBuffProfiles or {}
+    store = SmartGroupBuffProfiles
+    store.profiles = store.profiles or {}
+    charDB = SmartGroupBuffDB
+    local db = charDB
+    FillDefaults(db)
+    -- A profile deleted by another character: back to the own settings.
+    if db.profile and not store.profiles[db.profile] then db.profile = nil end
+    if db.profile then FillDefaults(store.profiles[db.profile], false) end
     -- 0.2.0 stored disabled buffs in db.disabled.
     if type(db.disabled) == "table" then
         for key, off in pairs(db.disabled) do
@@ -70,7 +177,7 @@ ns.On("READY", function()
         end
         db.disabled = nil
     end
-    ns.db = db
+    ns.db = proxy
 end)
 
 ---------------------------------------------------------------------------
@@ -228,6 +335,26 @@ ns.AddCommand("threshold", L["<minutes> - the window reappears when a buff drops
     ns.Out(string.format(L["Refresh threshold: %g min (capped at a third of short buffs' duration)."], n))
     Config.Changed()
 end, "seuil")
+
+ns.AddCommand("profile", L["[name | -] - profiles: list, use (created from the current settings if new), - = this character's own settings"], function(arg)
+    arg = (arg or ""):match("^%s*(.-)%s*$")
+    local function Current()
+        return Config.ProfileName() or L["this character's own settings"]
+    end
+    if arg == "" then
+        local names = Config.ProfileNames()
+        ns.Out(string.format(L["Profile in use: %s. Profiles: %s"], Current(),
+            #names > 0 and table.concat(names, ", ") or L["none"]))
+        return
+    end
+    if arg == "-" then
+        Config.UseProfile(nil)
+    elseif not Config.UseProfile(arg) then
+        Config.CreateProfile(arg)
+        ns.Out(string.format(L["Profile %s created from the current settings."], arg))
+    end
+    ns.Out(string.format(L["Profile in use: %s."], Current()))
+end, "profil")
 
 for _, t in ipairs({
     { "missing", "hidePresent", L["Only buffs to apply"], "manquants" },
@@ -536,6 +663,16 @@ function Options.Refresh()
             widgets.keyText:SetText(L["Tip: bind a key in Options > Keybindings > AddOns"])
         end
     end
+    if widgets.profiles then
+        local w, name = widgets.profiles, Config.ProfileName()
+        w.cycle:SetText(name or ("|cff808080" .. L["this character's own settings"] .. "|r"))
+        w.info:SetText(name and string.format(L["The settings you change apply to every character using %s."], name)
+            or L["This character has its own settings. Create a profile to share them."])
+        w.copy:SetEnabled(name ~= nil)
+        w.delete:SetEnabled(name ~= nil)
+        w.delete.armed = nil
+        w.delete:SetText(L["Delete the profile"])
+    end
     if widgets.blessings then
         local choices = Config.BlessingChoices()
         for _, b in ipairs(widgets.blessings) do
@@ -571,6 +708,7 @@ end
 --   { "button", label, onClick }
 --   { "key" }  current key binding of the "next buff" action
 --   { "blessings" }  preferred blessing of each class
+--   { "profiles" }   profile choice and management
 local function Minutes(v) return string.format("%g min", v / 60) end
 local PAGES = {
     { id = "general", label = L["General"], intro = L["The essentials; the other pages are in the menu on the left."], sections = {
@@ -596,6 +734,7 @@ local PAGES = {
             { "check", "showTimers", L["Remaining time on the icons"] },
             { "check", "showRange", L["Red tint when out of range"] },
             { "check", "showTooltips", L["Tooltips on the icons"] },
+            { "check", "showClassIcons", L["Class icon before the names"] },
             { "check", "showOthers", L["Buffs from other classes in the group (read only)"],
                 L["Fortitude, Arcane Intellect, Mark of the Wild... when a class in the group can cast them and you can not: muted icon, blue border when missing. Click it to tell the group who is missing it. Never opens the window."] },
         } },
@@ -603,6 +742,7 @@ local PAGES = {
             { "check", "showProgress", L["Progress bar"] },
             { "check", "showNextBar", L["\"Next buff\" bar at the bottom"],
                 L["The key binding keeps working when the bar is hidden."] },
+            { "check", "pulseNext", L["Pulsing halo on the \"next buff\" button"] },
         } },
     } },
     { id = "popup", label = L["Automatic popup"], intro = L["When the window opens and closes by itself."], sections = {
@@ -655,6 +795,11 @@ local PAGES = {
         } },
         { L["Preferred blessing per class"], L["left-click: next, right-click: previous"], {
             { "blessings" },
+        } },
+    } },
+    { id = "profiles", label = L["Profiles"], intro = L["Share the settings between your characters."], sections = {
+        { L["Profiles"], L["window position and minimap stay per character"], {
+            { "profiles" },
         } },
     } },
     { id = "buffs", label = L["Buffs"], intro = L["Your buffs: order = priority, and the classes that receive each one."] },
@@ -755,6 +900,77 @@ local function BuildPage(pg, sections)
                     end
                 end
                 if col ~= 0 then y = y - 28 end
+            elseif kind == "profiles" then
+                local w = {}
+                widgets.profiles = w
+                local lbl = Font(pg, "GameFontHighlight", 12)
+                lbl:SetPoint("TOPLEFT", 12, y - 5)
+                lbl:SetText(L["Profile in use"])
+                w.cycle = Button(pg, "", 260, 22)
+                w.cycle:SetPoint("TOPLEFT", 160, y - 1)
+                w.cycle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                w.cycle:SetScript("OnClick", function(_, button)
+                    local names = { false }
+                    for _, n in ipairs(Config.ProfileNames()) do names[#names + 1] = n end
+                    local cur, idx = Config.ProfileName() or false, 1
+                    for i, n in ipairs(names) do if n == cur then idx = i end end
+                    idx = (idx - 1 + (button == "RightButton" and -1 or 1)) % #names + 1
+                    Config.UseProfile(names[idx] or nil)
+                end)
+                Tooltip(w.cycle, L["Left-click: next profile, right-click: previous. The change is immediate."])
+                y = y - 28
+                w.info = Font(pg, "GameFontDisableSmall")
+                w.info:SetPoint("TOPLEFT", 12, y - 2)
+                w.info:SetPoint("RIGHT", pg, "RIGHT", -16, 0)
+                w.info:SetJustifyH("LEFT")
+                y = y - 30
+
+                local lbl2 = Font(pg, "GameFontHighlight", 12)
+                lbl2:SetPoint("TOPLEFT", 12, y - 5)
+                lbl2:SetText(L["New profile"])
+                local ok, eb = pcall(CreateFrame, "EditBox", nil, pg, "InputBoxTemplate")
+                if not ok or not eb then eb = CreateFrame("EditBox", nil, pg) end
+                eb:SetSize(180, 20)
+                eb:SetPoint("TOPLEFT", 166, y - 1)
+                eb:SetAutoFocus(false)
+                eb:SetMaxLetters(32)
+                if eb.SetFontObject then eb:SetFontObject("ChatFontNormal") end
+                local create = Button(pg, L["Create"], 80, 22)
+                create:SetPoint("LEFT", eb, "RIGHT", 8, 0)
+                local function Create()
+                    local name = (eb:GetText() or ""):match("^%s*(.-)%s*$")
+                    if name == "" then return end
+                    if Config.CreateProfile(name) then
+                        eb:SetText("")
+                        eb:ClearFocus()
+                    else
+                        ns.Out("|cffffaa00" .. string.format(L["The profile %s already exists."], name) .. "|r")
+                    end
+                end
+                create:SetScript("OnClick", Create)
+                eb:SetScript("OnEnterPressed", Create)
+                eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+                Tooltip(create, L["Creates a profile from the current settings and uses it for this character."])
+                y = y - 40
+
+                w.copy = Button(pg, L["Copy into this character"], 200, 22)
+                w.copy:SetPoint("TOPLEFT", 12, y - 2)
+                w.copy:SetScript("OnClick", function() Config.CopyProfileToCharacter(Config.ProfileName()) end)
+                Tooltip(w.copy, L["This character stops using the profile and keeps a copy of its settings as its own."])
+                w.delete = Button(pg, L["Delete the profile"], 200, 22)
+                w.delete:SetPoint("LEFT", w.copy, "RIGHT", 12, 0)
+                w.delete:SetScript("OnClick", function(self)
+                    -- Two clicks: the first one asks for confirmation.
+                    if not self.armed then
+                        self.armed = true
+                        self:SetText(L["Click again to delete"])
+                        return
+                    end
+                    self.armed = nil
+                    Config.DeleteProfile(Config.ProfileName())
+                end)
+                Tooltip(w.delete, L["Deletes the profile for every character; those using it go back to their own settings."])
+                y = y - 30
             elseif kind == "key" then
                 local fs = Font(pg, "GameFontHighlight", 12)
                 fs:SetPoint("TOPLEFT", 12, y - 4)

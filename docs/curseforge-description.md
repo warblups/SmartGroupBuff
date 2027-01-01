@@ -20,7 +20,7 @@ A small window pops up by itself when someone is missing a buff, or when a buff 
 
 ### Features
 
-- One row per member, name in class colour, one icon for each buff **you** can cast that is useful to **their** class
+- One row per member, with class icon and colour, one icon for each buff **you** can cast that is useful to **their** class
 - Status at a glance: missing (red), to refresh (yellow + time left), active, out of range
 - **Left-click**: single-target version. **Right-click**: group version (Gift of the Wild, Prayer of Fortitude, Arcane Brilliance, Greater Blessings…)
 - Recognises **every rank** and buffs cast by other players
@@ -35,7 +35,8 @@ A small window pops up by itself when someone is missing a buff, or when a buff 
 - **Minimap button**: left-click for the window, right-click for the options, drag to move it
 - **Resurrection on click**: a dead member shows your resurrection spell (Revive, Resurrection, Redemption, Ancestral Spirit; Rebirth optional) and the "next buff" key resurrects first
 - **Other classes' buffs (read only)**: Fortitude, Arcane Intellect, Mark of the Wild… that someone else in the group can cast are shown muted; click one to tell the group who is missing it
-- **Options** (also in *Options > AddOns > SmartGroupBuff*): a menu of pages (General, Display, Automatic popup, Spells & key, Chat messages, Blessings, Buffs). Every feature can be turned off; per buff: tracked or not, which classes receive it, rank to cast (max, based on the target's level, or fixed), priority
+- **Options** (also in *Options > AddOns > SmartGroupBuff*): a menu of pages (General, Display, Automatic popup, Spells & key, Chat messages, Blessings, Profiles, Buffs). Every feature can be turned off; per buff: tracked or not, which classes receive it, rank to cast (max, based on the target's level, or fixed), priority
+- **Profiles**: share your settings between characters (window position stays per character)
 - **Paladin blessings**: all shown for every player, only one counts (the one you gave, else the class's preferred blessing, set per class: Wisdom for casters, Might for warriors and rogues… or none), the others are one-click alternatives; a blessing already given by another paladin is not offered
 - Lightweight: no permanent loop, everything is driven by game events
 
@@ -57,6 +58,7 @@ No spell is ever cast without your click. The addon only uses the secure buttons
 - `/sgb pets`: show / hide pets
 - `/sgb rez`: resurrection on click on / off
 - `/sgb others`: other classes' buffs on / off
+- `/sgb profile [name | -]`: list, use or create a profile (`-` = this character's own settings)
 - `/sgb help`: all commands
 
 Available in **English** and **French** (follows your client's language; spell names always come from the game).
@@ -75,7 +77,7 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 
 ### Fonctionnalités
 
-- Une ligne par membre, nom à la couleur de sa classe, une icône par buff que **vous** savez lancer et qui sert à **sa** classe
+- Une ligne par membre, avec icône et couleur de sa classe, une icône par buff que **vous** savez lancer et qui sert à **sa** classe
 - État en un coup d'œil : manquant (rouge), à renouveler (jaune + temps restant), actif, hors de portée
 - **Clic gauche** : version individuelle. **Clic droit** : version de groupe (Don du fauve, Prière de robustesse, Illumination des arcanes, bénédictions supérieures…)
 - Reconnaît **tous les rangs** et les buffs posés par d'autres joueurs
@@ -90,7 +92,8 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Bouton de minimap** : clic gauche pour la fenêtre, clic droit pour les options, glisser pour le déplacer
 - **Résurrection en un clic** : un membre mort affiche votre sort de résurrection (Ressusciter, Résurrection, Rédemption, Esprit ancestral ; Renaissance en option) et la touche « prochain buff » ressuscite en premier
 - **Buffs des autres classes (lecture seule)** : Robustesse, Intelligence des arcanes, Marque du fauve… qu'un autre membre peut lancer s'affichent en grisé ; un clic annonce au groupe qui ne l'a pas
-- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*) : un menu de pages (Général, Affichage, Ouverture automatique, Sorts et raccourci, Messages dans le chat, Bénédictions, Buffs). Chaque fonction peut être désactivée ; par buff : surveillé ou non, classes qui le reçoivent, rang lancé (max, selon le niveau de la cible, ou fixe), priorité
+- **Options** (aussi dans *Options > AddOns > SmartGroupBuff*) : un menu de pages (Général, Affichage, Ouverture automatique, Sorts et raccourci, Messages dans le chat, Bénédictions, Profils, Buffs). Chaque fonction peut être désactivée ; par buff : surveillé ou non, classes qui le reçoivent, rang lancé (max, selon le niveau de la cible, ou fixe), priorité
+- **Profils** : réglages partagés entre vos personnages (la position de la fenêtre reste propre à chacun)
 - **Bénédictions de paladin** : toutes affichées pour chaque joueur, une seule compte (celle que vous avez posée, sinon la préférée de sa classe, réglable par classe : Sagesse pour les lanceurs de sorts, Puissance pour guerriers et voleurs… ou aucune), les autres sont des alternatives en un clic ; une bénédiction déjà posée par un autre paladin n'est pas proposée
 - Léger : aucune boucle permanente, tout est piloté par les événements du jeu
 
@@ -112,6 +115,7 @@ Aucun sort n'est lancé sans votre clic. L'addon utilise uniquement les boutons 
 - `/sgb familiers` : affiche / masque les familiers
 - `/sgb rez` : résurrection en un clic activée / désactivée
 - `/sgb autres` : buffs des autres classes affichés / masqués
+- `/sgb profil [nom | -]` : liste, utilise ou crée un profil (`-` = réglages propres au personnage)
 - `/sgb help` : toutes les commandes
 
 Disponible en **français** et en **anglais** (selon la langue du client ; les noms de sorts viennent toujours du jeu).

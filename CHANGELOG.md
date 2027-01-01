@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (2027-01-01)
+
+- **Profiles**: share the settings between your characters (account-wide). New **Profiles** page in the options: choose the profile in use, create one from the current settings, copy a profile into the character's own settings, delete a profile. Window position, minimap button and debug log stay per character. Command `/sgb profile [name | -]`.
+- **New look for the buff window**: header with logo and a progress bar that goes from red to green, rows tinted with the class colour (class icon, colour bar), sharper icon borders, "next buff" bar on two lines (spell, then target) with a soft pulsing halo. Class icons and the halo can be turned off in the Display page.
+- Needs a full game restart after updating (new account-wide saved variables file).
+
 ## 0.8.1 (2026-12-31)
 
 - Fix: "Action blocked" in combat (and the game's "Interface action failed" message). The range check fell back on `CheckInteractDistance`, which the game forbids in combat on friendly players; it is no longer used in combat.

@@ -111,9 +111,11 @@ Les pages sont dans le **menu à gauche**. Chaque fonction peut être désactiv�
 | Temps restant sur les icônes | Le compte à rebours sous chaque icône |
 | Teinte rouge hors de portée | Icônes rougies et noms grisés quand un joueur est trop loin |
 | Infobulles sur les icônes | Détails au survol |
+| Icône de classe devant les noms | Le petit emblème rond de la classe avant chaque nom |
 | Buffs des autres classes du groupe (lecture seule) | Robustesse, Intelligence des arcanes, Marque du fauve… qu'une autre classe du groupe peut lancer et pas vous : icône grisée, bord bleu s'il manque. Un clic écrit dans le chat de groupe qui ne l'a pas (au plus une fois toutes les 15 s). Ces icônes n'ouvrent jamais la fenêtre et ne comptent pas dans la progression (`/sgb autres`) |
-| Barre de progression | La barre verte et le compteur « 3/8 » en haut |
+| Barre de progression | La barre et le compteur « 3/8 » en haut ; elle passe du rouge au jaune puis au vert |
 | Barre « prochain buff » en bas | Le bouton « prochain buff » et « Joueur suivant ». Le raccourci clavier marche même barre masquée |
+| Halo animé sur le bouton « prochain buff » | Le bouton du bas pulse doucement tant qu'il reste un buff à lancer |
 
 ### Page Ouverture automatique
 
@@ -156,6 +158,21 @@ Une ligne par buff que votre personnage connaît :
 - **Boutons de classe** (Gu, Pa, Ch, Vo, Pr, Sh, Ma, Dé, Dr, Fa = familiers) : les classes qui reçoivent ce buff. Coloré = la classe le reçoit, gris = ignorée. Survolez un bouton pour voir le nom de la classe.
 
 Valeurs par défaut des classes : Intelligence des arcanes et Esprit divin pour les classes à mana, Cri de guerre pour les classes au corps à corps, les bénédictions et les autres buffs pour tout le monde.
+
+### Page Profils
+
+Un **profil** est un jeu de réglages partagé entre vos personnages (sur tout le compte). Sans profil, chaque personnage a ses propres réglages, comme avant.
+
+| Réglage | Effet |
+|---|---|
+| Profil utilisé | Clic gauche : profil suivant, clic droit : précédent, jusqu'à « réglages propres à ce personnage ». Le changement est immédiat |
+| Nouveau profil | Tapez un nom puis **Créer** (ou Entrée) : le profil reprend les réglages actuels et devient celui du personnage |
+| Copier dans ce personnage | Le personnage quitte le profil et en garde une copie comme réglages propres (pour les modifier sans toucher aux autres) |
+| Supprimer le profil | Deux clics pour confirmer. Les personnages qui l'utilisaient reprennent leurs réglages propres |
+
+Tout ce qui se règle dans les options est partagé par le profil (cases, seuils, buffs, ordre, rangs, bénédictions). Restent propres à chaque personnage : la **position et la largeur de la fenêtre**, le **bouton de minimap** (sa position) et le journal de débogage. Les buffs sont rangés par sort : un profil commun au druide et au démoniste garde les réglages de chacun sans mélange.
+
+En commande : `/sgb profil` (liste), `/sgb profil Principal` (utilise le profil, ou le crée à partir des réglages actuels s'il n'existe pas), `/sgb profil -` (réglages propres au personnage).
 
 ## 5. Paladin : les bénédictions
 
@@ -210,6 +227,9 @@ Le joueur a déjà le buff, ou il n'est plus dans le groupe, mort ou déconnect�
 
 **Le rang fixe ne fonctionne pas.**
 Repassez le rang sur *Max* dans les options et signalez-le dans une [issue](../../issues) : la syntaxe des rangs fixes est encore en test sur Forever.
+
+**Les profils n'apparaissent pas après la mise à jour.**
+La version 0.9.0 ajoute un fichier de sauvegarde commun au compte : redémarrez complètement le jeu (un `/reload` ne suffit pas la première fois).
 
 **Je veux signaler un bug.**
 Ouvrez une [issue](../../issues) avec votre classe, la situation et le message d'erreur complet (`/console scriptErrors 1` pour afficher les erreurs Lua).

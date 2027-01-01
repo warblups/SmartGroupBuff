@@ -7,6 +7,7 @@
 ## X-License: MIT
 ## X-Website: https://github.com/warblups/SmartGroupBuff
 ## X-Curse-Project-ID: 1884260
+## SavedVariables: SmartGroupBuffProfiles
 ## SavedVariablesPerCharacter: SmartGroupBuffDB
 
 Core.lua

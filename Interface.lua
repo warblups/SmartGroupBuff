@@ -22,8 +22,10 @@ local GM, BS, SM, AM = ns.GroupManager, ns.BuffScanner, ns.SpellManager, ns.Acti
 local UI = {}
 ns.Interface = UI
 
-local PAD, GAP, NAME_W = 8, 3, 86
-local HEADER_H, FOOTER_H, ROW_MIN_H = 32, 34, 22
+local PAD, GAP, NAME_W = 8, 3, 96
+local HEADER_H, HEADER_SHORT_H, FOOTER_H, ROW_MIN_H = 42, 28, 40, 22
+local CLASS_ICON_W = 14
+local NEXT_W, SKIP_W = 28, 84
 local MIN_W, MAX_W = 190, 560
 local INF = math.huge
 
@@ -41,6 +43,7 @@ local cursorKey     -- "next player": member key the search starts from
 local nextMember, nextBuff
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
+local ShowTooltip, HideTooltip -- defined below, used by Decorate
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -75,6 +78,60 @@ local function MakeFont(parent, size, template)
     return fs
 end
 
+-- Class emblem (round icons of the default UI); false when unavailable.
+local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local function SetClassIcon(tex, classFile)
+    classFile = Val(classFile)
+    local c = classFile and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classFile]
+    if not c then return false end
+    tex:SetTexture(CLASS_ICONS)
+    tex:SetTexCoord(c[1], c[2], c[3], c[4])
+    return true
+end
+
+-- Horizontal fade from a colour to transparent; flat colour on a client
+-- without SetGradient/CreateColor.
+local function Fade(tex, r, g, b, a)
+    tex:SetColorTexture(1, 1, 1, 1)
+    if tex.SetGradient and type(CreateColor) == "function"
+        and pcall(tex.SetGradient, tex, "HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0)) then
+        return
+    end
+    tex:SetColorTexture(r, g, b, a * 0.5)
+end
+
+-- Progress bar colour: red, yellow at half, green when complete.
+local function ProgressColor(f)
+    if f >= 1 then return 0.2, 0.8, 0.3 end
+    if f < 0.5 then return 0.85, 0.2 + 1.2 * f, 0.15 end
+    return 0.85 - 0.9 * (f - 0.5), 0.8, 0.15
+end
+
+-- Shared look of the icon buttons (row icons and "next buff").
+local function Decorate(b, timeSize)
+    b.border = b:CreateTexture(nil, "BACKGROUND")        -- state ring
+    b.border:SetPoint("TOPLEFT", -2, 2)
+    b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.edge = b:CreateTexture(nil, "BACKGROUND", nil, 1)  -- thin dark line inside it
+    b.edge:SetPoint("TOPLEFT", -1, 1)
+    b.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.edge:SetColorTexture(0, 0, 0, 0.9)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.time = MakeFont(b, timeSize or 9)
+    b.time:SetPoint("BOTTOM", b, "BOTTOM", 0, 1)
+    b.mark = MakeFont(b, 13)
+    b.mark:SetPoint("CENTER")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+    AM.SetupButton(b)
+    b:SetScript("OnEnter", ShowTooltip)
+    b:SetScript("OnLeave", HideTooltip)
+end
+
 local function RankText(r)
     return (type(r) == "string" and r ~= "") and (" (" .. r .. ")") or ""
 end
@@ -99,7 +156,7 @@ local MEMBER_TEXT = { dead = L["Dead"], offline = L["Offline"], gone = L["Gone"]
 local REZ_NEEDED = { L["Dead: click to resurrect"], 1, 0.3, 0.3 }
 local REZ_PENDING = { L["Being resurrected"], 0.3, 1, 0.3 }
 
-local function ShowTooltip(btn)
+function ShowTooltip(btn)
     local m, b = btn.sgbMember, btn.sgbBuff
     if not (m and b and GameTooltip) or ns.db.showTooltips == false then return end
     local k = b.known or {}
@@ -166,7 +223,7 @@ local function ShowTooltip(btn)
     GameTooltip:Show()
 end
 
-local function HideTooltip()
+function HideTooltip()
     if GameTooltip then GameTooltip:Hide() end
 end
 
@@ -176,23 +233,7 @@ end
 
 local function CreateIcon()
     local b = CreateFrame("Button", "SmartGroupBuffIcon" .. (#iconPool + 1), frame, "SecureActionButtonTemplate")
-    b.border = b:CreateTexture(nil, "BACKGROUND")
-    b.border:SetPoint("TOPLEFT", -2, 2)
-    b.border:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.time = MakeFont(b, 9)
-    b.time:SetPoint("BOTTOM", b, "BOTTOM", 0, 1)
-    b.mark = MakeFont(b, 13)
-    b.mark:SetPoint("CENTER")
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
-    hl:SetBlendMode("ADD")
-    AM.SetupButton(b)
-    b:SetScript("OnEnter", ShowTooltip)
-    b:SetScript("OnLeave", HideTooltip)
+    Decorate(b)
     iconPool[#iconPool + 1] = b
     return b
 end
@@ -281,14 +322,19 @@ function UI.Refresh()
         if fs:IsShown() and fs.member then
             local i = Info(fs.member)
             local dim = i.status ~= "ok" or (not i.inRange and ns.db.showRange ~= false)
-            fs:SetAlpha(dim and 0.45 or 1)
+            local a = dim and 0.45 or 1
+            fs:SetAlpha(a)
+            fs.cls:SetAlpha(a)
+            fs.accent:SetAlpha(dim and 0.3 or 0.9)
         end
     end
 
     local done, total = BS.Progress(UI.VisibleMembers())
-    frame.progress:SetText(string.format("%d/%d", done, total) .. (InCombat() and " |cffff8000(combat)|r" or ""))
+    frame.progress:SetText(string.format("%d/%d", done, total))
+    frame.combat:SetText(InCombat() and "(combat)" or "")
     frame.bar:SetMinMaxValues(0, math.max(total, 1))
     frame.bar:SetValue(total == 0 and 1 or done)
+    frame.bar:SetStatusBarColor(ProgressColor(total == 0 and 1 or done / total))
 
     local nb = frame.nextBtn
     if nb.sgbMember and nb.sgbBuff then
@@ -306,21 +352,38 @@ function UI.UpdateNext()
     local asGroup, n = AM.PreferGroup(nextMember, nextBuff, members)
     AM.Configure(nb, nextMember, nextBuff, asGroup)
     AM.Configure(AM.keyButton, nextMember, nextBuff, asGroup) -- key binding, even with the window hidden
+    if frame.skip.SetEnabled then frame.skip:SetEnabled(nextMember ~= nil) end
     if nextMember then
         nb.icon:SetTexture(nextBuff.icon)
         nb:SetAlpha(1)
         local target = Val(nextMember.name) or nextMember.unit
         if asGroup then target = string.format(L["%s +%d (group)"], target, n - 1) end
-        frame.nextText:SetText(AM.SpellLabel(nextBuff, asGroup) .. " -> " .. target)
-        frame.nextText:SetTextColor(ClassColor(nextMember.classFile))
+        frame.nextText:ClearAllPoints()
+        frame.nextText:SetPoint("TOPLEFT", nb, "TOPRIGHT", 7, -2)
+        frame.nextText:SetText(AM.SpellLabel(nextBuff, asGroup))
+        frame.nextText:SetTextColor(1, 1, 1)
+        frame.nextTarget:SetText("\194\187 " .. target) -- "» target"
+        frame.nextTarget:SetTextColor(ClassColor(nextMember.classFile))
+        if nb.pulse and ns.db.pulseNext ~= false then
+            nb.glow:Show()
+            if not nb.pulse:IsPlaying() then nb.pulse:Play() end
+        elseif nb.pulse then
+            nb.pulse:Stop()
+            nb.glow:Hide()
+        end
     else
         nb.icon:SetTexture(nil)
         nb.border:SetColorTexture(0, 0, 0, 0.4)
         nb.time:SetText("")
         nb.mark:SetText("")
         nb:SetAlpha(0.4)
+        -- Single line: centred on the button.
+        frame.nextText:ClearAllPoints()
+        frame.nextText:SetPoint("LEFT", nb, "RIGHT", 7, 0)
         frame.nextText:SetText(L["Nothing to do"])
         frame.nextText:SetTextColor(0.6, 0.6, 0.6)
+        frame.nextTarget:SetText("")
+        if nb.pulse then nb.pulse:Stop(); nb.glow:Hide() end
     end
 end
 
@@ -377,7 +440,10 @@ function UI.Layout()
     local width = frame:GetWidth()
     local size = math.floor((width - NAME_W - PAD * 2 - (maxN - 1) * GAP) / maxN)
     size = math.max(16, math.min(32, size))
-    local rowH = math.max(ROW_MIN_H, size + 4)
+    local rowH = math.max(ROW_MIN_H, size + 6)
+    local showProgress = ns.db.showProgress ~= false
+    local headerH = showProgress and HEADER_H or HEADER_SHORT_H
+    local showIcons = ns.db.showClassIcons ~= false
 
     for _, btn in ipairs(active) do
         AM.Configure(btn, nil, nil)
@@ -388,19 +454,51 @@ function UI.Layout()
 
     local used = 0
     for i, row in ipairs(rows) do
-        local y = -(HEADER_H + (i - 1) * rowH)
+        local y = -(headerH + (i - 1) * rowH)
         local fs = rowNames[i]
         if not fs then
             fs = MakeFont(frame, nil, "GameFontHighlightSmall")
             fs:SetJustifyH("LEFT")
             fs:SetWordWrap(false)
+            fs.bg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)     -- zebra stripe
+            fs.fade = frame:CreateTexture(nil, "BACKGROUND", nil, 3)   -- class tint behind the name
+            fs.accent = frame:CreateTexture(nil, "ARTWORK")            -- class bar on the left edge
+            fs.cls = frame:CreateTexture(nil, "ARTWORK")               -- class emblem
             rowNames[i] = fs
         end
+        local r, g, bl = ClassColor(row.m.classFile)
+        fs.bg:ClearAllPoints()
+        fs.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, y)
+        fs.bg:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, y)
+        fs.bg:SetHeight(rowH)
+        fs.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.035 or 0)
+        fs.bg:Show()
+        fs.fade:ClearAllPoints()
+        fs.fade:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, y)
+        fs.fade:SetSize(NAME_W, rowH)
+        Fade(fs.fade, r, g, bl, row.m.isPet and 0.1 or 0.2)
+        fs.fade:Show()
+        fs.accent:ClearAllPoints()
+        fs.accent:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, y - 1)
+        fs.accent:SetSize(2, rowH - 2)
+        fs.accent:SetColorTexture(r, g, bl, 0.9)
+        fs.accent:SetShown(not row.m.isPet)
+        local x = PAD + 1
+        fs.cls:ClearAllPoints()
+        if showIcons and not row.m.isPet and SetClassIcon(fs.cls, row.m.classFile) then
+            fs.cls:SetSize(CLASS_ICON_W, CLASS_ICON_W)
+            fs.cls:SetPoint("LEFT", frame, "TOPLEFT", x, y - rowH / 2)
+            fs.cls:Show()
+        else
+            fs.cls:Hide()
+        end
+        if showIcons then x = x + CLASS_ICON_W + 4 end
         fs:ClearAllPoints()
-        fs:SetPoint("LEFT", frame, "TOPLEFT", PAD, y - rowH / 2)
-        fs:SetWidth(NAME_W - 4)
-        fs:SetText(MemberName(row.m))
-        fs:SetTextColor(ClassColor(row.m.classFile))
+        fs:SetPoint("LEFT", frame, "TOPLEFT", x, y - rowH / 2)
+        fs:SetWidth(PAD + NAME_W - x - 4)
+        -- Pets: small marker under their owner's name.
+        fs:SetText(row.m.isPet and ("\194\187 " .. (Val(row.m.name) or row.m.unit)) or MemberName(row.m))
+        fs:SetTextColor(r, g, bl)
         fs.member = row.m
         fs:Show()
         for j, b in ipairs(row.buffs) do
@@ -421,9 +519,14 @@ function UI.Layout()
         end
     end
     for i = #rows + 1, #rowNames do
-        rowNames[i]:Hide()
-        rowNames[i].member = nil
+        local fs = rowNames[i]
+        fs:Hide(); fs.bg:Hide(); fs.fade:Hide(); fs.accent:Hide(); fs.cls:Hide()
+        fs.member = nil
     end
+    frame.empty:ClearAllPoints()
+    frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(headerH + 4))
+    frame.empty:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -(headerH + 4))
+    frame.head:SetHeight(headerH - 4)
 
     if #rows == 0 then
         local msg = L["All buffs are up."]
@@ -448,10 +551,12 @@ function UI.Layout()
     frame.nextBtn:SetShown(showNext)
     frame.skip:SetShown(showNext)
     frame.nextText:SetShown(showNext)
-    local showProgress = ns.db.showProgress ~= false
+    frame.nextTarget:SetShown(showNext)
+    frame.footLine:SetShown(showNext)
+    frame.nextText:SetWidth(math.max(20, width - PAD * 2 - NEXT_W - 6 - SKIP_W - 18))
+    frame.nextTarget:SetWidth(math.max(20, width - PAD * 2 - NEXT_W - 6 - SKIP_W - 18))
     frame.bar:SetShown(showProgress)
-    frame.progress:SetShown(showProgress)
-    frame:SetHeight(HEADER_H + bodyH + (showNext and FOOTER_H or 14))
+    frame:SetHeight(headerH + bodyH + (showNext and FOOTER_H or 10))
     UI.UpdateNext()
     UI.Refresh()
 end
@@ -602,13 +707,13 @@ function UI.Create()
     frame:SetHeight(HEADER_H + ROW_MIN_H + FOOTER_H)
     if frame.SetBackdrop then
         frame:SetBackdrop({
-            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            bgFile = "Interface\\Buttons\\WHITE8X8",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
             edgeSize = 12,
             insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
-        frame:SetBackdropColor(0.05, 0.05, 0.08, 0.85)
-        frame:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
+        frame:SetBackdropColor(0.06, 0.06, 0.07, 0.9)
+        frame:SetBackdropBorderColor(0.45, 0.45, 0.5, 1)
     end
     RestorePosition()
 
@@ -642,9 +747,28 @@ function UI.Create()
     end)
 
     -- Header.
-    frame.title = MakeFont(frame, nil, "GameFontNormalSmall")
-    frame.title:SetPoint("TOPLEFT", PAD, -7)
+    -- Header: darker band with logo, title, combat marker and progress bar.
+    frame.head = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    frame.head:SetPoint("TOPLEFT", 3, -3)
+    frame.head:SetPoint("TOPRIGHT", -3, -3)
+    frame.head:SetHeight(HEADER_H - 4)
+    frame.head:SetColorTexture(0, 0, 0, 0.35)
+    local headLine = frame:CreateTexture(nil, "BORDER")
+    headLine:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, 0)
+    headLine:SetPoint("TOPRIGHT", frame.head, "BOTTOMRIGHT", 0, 0)
+    headLine:SetHeight(1)
+    headLine:SetColorTexture(1, 0.82, 0, 0.25)
+
+    frame.logo = frame:CreateTexture(nil, "ARTWORK")
+    frame.logo:SetSize(16, 16)
+    frame.logo:SetPoint("TOPLEFT", PAD - 2, -5)
+    frame.logo:SetTexture("Interface\\AddOns\\" .. ns.name .. "\\Media\\icon")
+    frame.title = MakeFont(frame, nil, "GameFontNormal")
+    frame.title:SetPoint("LEFT", frame.logo, "RIGHT", 4, 0)
     frame.title:SetText("Buffs")
+    frame.combat = MakeFont(frame, nil, "GameFontHighlightSmall")
+    frame.combat:SetPoint("LEFT", frame.title, "RIGHT", 4, 0)
+    frame.combat:SetTextColor(1, 0.5, 0)
 
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(16, 16)
@@ -675,57 +799,68 @@ function UI.Create()
         UI.Layout()
     end)
 
-    frame.progress = MakeFont(frame, nil, "GameFontHighlightSmall")
-    frame.progress:SetPoint("RIGHT", frame.filter, "LEFT", -6, 0)
-
     frame.bar = CreateFrame("StatusBar", nil, frame)
-    frame.bar:SetPoint("TOPLEFT", PAD, -22)
-    frame.bar:SetPoint("TOPRIGHT", -PAD, -22)
-    frame.bar:SetHeight(4)
+    frame.bar:SetPoint("TOPLEFT", PAD, -25)
+    frame.bar:SetPoint("TOPRIGHT", -PAD, -25)
+    frame.bar:SetHeight(11)
     frame.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     frame.bar:SetStatusBarColor(0.2, 0.8, 0.3)
     local barBg = frame.bar:CreateTexture(nil, "BACKGROUND")
-    barBg:SetAllPoints()
-    barBg:SetColorTexture(0, 0, 0, 0.5)
+    barBg:SetPoint("TOPLEFT", -1, 1)
+    barBg:SetPoint("BOTTOMRIGHT", 1, -1)
+    barBg:SetColorTexture(0, 0, 0, 0.6)
+    frame.progress = MakeFont(frame.bar, 9)
+    frame.progress:SetPoint("CENTER", frame.bar, "CENTER", 0, 0)
 
     frame.empty = MakeFont(frame, nil, "GameFontDisableSmall")
-    frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(HEADER_H + 4))
-    frame.empty:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -(HEADER_H + 4))
     frame.empty:SetJustifyH("CENTER")
     frame.empty:SetWordWrap(true)
 
     -- Footer: "next missing buff" (secure) and "next player".
+    frame.footLine = frame:CreateTexture(nil, "BORDER")
+    frame.footLine:SetPoint("BOTTOMLEFT", 4, FOOTER_H - 3)
+    frame.footLine:SetPoint("BOTTOMRIGHT", -4, FOOTER_H - 3)
+    frame.footLine:SetHeight(1)
+    frame.footLine:SetColorTexture(1, 1, 1, 0.08)
+
     local nb = CreateFrame("Button", "SmartGroupBuffNextButton", frame, "SecureActionButtonTemplate")
-    nb:SetSize(24, 24)
+    nb:SetSize(NEXT_W, NEXT_W)
     nb:SetPoint("BOTTOMLEFT", PAD, 6)
-    nb.border = nb:CreateTexture(nil, "BACKGROUND")
-    nb.border:SetPoint("TOPLEFT", -2, 2)
-    nb.border:SetPoint("BOTTOMRIGHT", 2, -2)
-    nb.icon = nb:CreateTexture(nil, "ARTWORK")
-    nb.icon:SetAllPoints()
-    nb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    nb.time = MakeFont(nb, 9)
-    nb.time:SetPoint("BOTTOM", 0, 1)
-    nb.mark = MakeFont(nb, 13)
-    nb.mark:SetPoint("CENTER")
-    local hl = nb:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
-    hl:SetBlendMode("ADD")
-    AM.SetupButton(nb)
-    nb:SetScript("OnEnter", ShowTooltip)
-    nb:SetScript("OnLeave", HideTooltip)
+    Decorate(nb, 10)
+    -- Soft pulsing halo while there is something to cast (option pulseNext).
+    nb.glow = nb:CreateTexture(nil, "OVERLAY")
+    nb.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    nb.glow:SetBlendMode("ADD")
+    nb.glow:SetVertexColor(1, 0.82, 0.2)
+    nb.glow:SetSize(NEXT_W * 1.9, NEXT_W * 1.9)
+    nb.glow:SetPoint("CENTER")
+    nb.glow:Hide()
+    if nb.glow.CreateAnimationGroup then
+        local ok, ag = pcall(nb.glow.CreateAnimationGroup, nb.glow)
+        if ok and ag then
+            ag:SetLooping("BOUNCE")
+            local a = ag:CreateAnimation("Alpha")
+            a:SetFromAlpha(0.15)
+            a:SetToAlpha(0.8)
+            a:SetDuration(0.9)
+            nb.pulse = ag
+        end
+    end
     frame.nextBtn = nb
 
-    frame.skip = SmallButton(frame, L["Next player"], 92)
-    frame.skip:SetPoint("BOTTOMRIGHT", -PAD - 10, 9)
+    frame.skip = SmallButton(frame, L["Next player"], SKIP_W)
+    frame.skip:SetPoint("BOTTOMRIGHT", -PAD - 10, 11)
     frame.skip:SetScript("OnClick", UI.SkipPlayer)
 
+    -- Two lines: spell, then "» target" in the target's class colour.
     frame.nextText = MakeFont(frame, nil, "GameFontHighlightSmall")
-    frame.nextText:SetPoint("LEFT", nb, "RIGHT", 6, 0)
-    frame.nextText:SetPoint("RIGHT", frame.skip, "LEFT", -4, 0)
+    frame.nextText:SetPoint("TOPLEFT", nb, "TOPRIGHT", 7, -2)
     frame.nextText:SetJustifyH("LEFT")
     frame.nextText:SetWordWrap(false)
+    frame.nextTarget = MakeFont(frame, nil, "GameFontHighlightSmall")
+    frame.nextTarget:SetPoint("TOPLEFT", frame.nextText, "BOTTOMLEFT", 0, -3)
+    frame.nextTarget:SetJustifyH("LEFT")
+    frame.nextTarget:SetWordWrap(false)
 
     -- Horizontal resize grip; icon size follows the width.
     local grip = CreateFrame("Button", nil, frame)
