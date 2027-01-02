@@ -38,6 +38,7 @@ A small window pops up by itself when someone is missing a buff, or when a buff 
 - **Options** (also in *Options > AddOns > SmartGroupBuff*): a menu of pages (General, Display, Automatic popup, Spells & key, Chat messages, Blessings, Profiles, Buffs). Every feature can be turned off; per buff: tracked or not, which classes receive it, rank to cast (max, based on the target's level, or fixed), priority
 - **Profiles**: share your settings between characters (window position stays per character)
 - **Paladin blessings**: all shown for every player, only one counts (the one you gave, else the class's preferred blessing, set per class: Wisdom for casters, Might for warriors and rogues… or none), the others are one-click alternatives; a blessing already given by another paladin is not offered
+- **Paladin coordination**: paladins of the group who use SmartGroupBuff split the blessings per class automatically, never the same one twice
 - Lightweight: no permanent loop, everything is driven by game events
 
 ### Supported classes
@@ -95,6 +96,7 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Options** (aussi dans *Options > AddOns > SmartGroupBuff*) : un menu de pages (Général, Affichage, Ouverture automatique, Sorts et raccourci, Messages dans le chat, Bénédictions, Profils, Buffs). Chaque fonction peut être désactivée ; par buff : surveillé ou non, classes qui le reçoivent, rang lancé (max, selon le niveau de la cible, ou fixe), priorité
 - **Profils** : réglages partagés entre vos personnages (la position de la fenêtre reste propre à chacun)
 - **Bénédictions de paladin** : toutes affichées pour chaque joueur, une seule compte (celle que vous avez posée, sinon la préférée de sa classe, réglable par classe : Sagesse pour les lanceurs de sorts, Puissance pour guerriers et voleurs… ou aucune), les autres sont des alternatives en un clic ; une bénédiction déjà posée par un autre paladin n'est pas proposée
+- **Coordination entre paladins** : les paladins du groupe équipés de SmartGroupBuff se répartissent automatiquement les bénédictions par classe, jamais deux fois la même
 - Léger : aucune boucle permanente, tout est piloté par les événements du jeu
 
 ### Classes prises en charge

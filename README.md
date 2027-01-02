@@ -4,7 +4,7 @@ Addon pour **WoW Forever** qui affiche les buffs de chaque membre du groupe et p
 
 Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou quand un buff passe sous les 5 minutes restantes. Vous cliquez sur l'icône, le sort part sur le bon joueur. Quand tout le monde est buffé, la fenêtre se referme.
 
-> **Version 0.9.0 (bêta).** La fenêtre, la détection, les clics, le raccourci et les options fonctionnent en jeu. Les profils, la résurrection, les buffs des autres classes, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
+> **Version 0.10.0 (bêta).** La fenêtre, la détection, les clics, le raccourci et les options fonctionnent en jeu. La coordination entre paladins, la résurrection, les buffs des autres classes, les bénédictions de paladin et le choix d'un rang fixe sont nouveaux et encore en test : vos retours sont les bienvenus (voir [Signaler un problème](#signaler-un-problème)).
 
 ## Fonctionnalités
 
@@ -24,6 +24,7 @@ Une petite fenêtre s'ouvre toute seule quand quelqu'un n'a pas son buff, ou qua
 - **Panneau d'options** : buffs surveillés, classes qui reçoivent chaque buff, rang lancé (max, selon le niveau de la cible, ou rang fixe), ordre de priorité, notifications, taille et verrouillage de la fenêtre.
 - **Profils** : les réglages se partagent entre vos personnages (`/sgb profil`), la position de la fenêtre reste propre à chacun.
 - **Bénédictions de paladin gérées intelligemment** : toutes s'affichent pour chaque joueur, une seule compte (celle que vous avez posée, sinon la préférée de sa classe, réglable : Sagesse pour mages/prêtres/démonistes…), les autres sont des options en un clic ; celles déjà posées par un autre paladin ne sont pas proposées.
+- **Coordination entre paladins** : les paladins du groupe équipés de SmartGroupBuff se répartissent automatiquement les bénédictions par classe, sans doublon.
 - **Léger** : aucune boucle permanente, tout est déclenché par les événements du jeu.
 
 ## Classes et buffs pris en charge

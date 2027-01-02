@@ -18,5 +18,6 @@ GroupManager.lua
 SpellManager.lua
 BuffScanner.lua
 ActionManager.lua
+Coordination.lua
 Interface.lua
 Minimap.lua

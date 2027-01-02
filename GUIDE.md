@@ -182,6 +182,7 @@ Un paladin ne peut garder qu'**une seule de ses bénédictions** sur un même jo
 - **Une seule compte** : celle que vous avez déjà mise si c'est le cas (même si ce n'est pas la préférée : votre choix est respecté), sinon la **bénédiction préférée de sa classe**. Elle s'affiche normalement (rouge si elle manque), c'est elle que lancent le bouton et la touche « prochain buff ».
 - **Les autres sont des options grises** : elles ne bloquent ni la progression ni la fermeture automatique. Cliquer dessus lance cette bénédiction **à la place** de la vôtre, et c'est alors elle qui compte.
 - **Bénédiction d'un autre paladin** : elle n'est **pas proposée** (vous ne pouvez pas la remplacer utilement) ; l'addon vous propose une bénédiction **différente**, pour compléter. Si le joueur a déjà toutes vos bénédictions d'autres paladins, rien n'est affiché pour lui.
+- **Coordination entre paladins** : si un autre paladin du groupe utilise aussi SmartGroupBuff (0.10.0 ou plus), les deux addons se parlent (messages d'addon invisibles) et se **partagent les bénédictions par classe**, avant même qu'elles soient posées : jamais deux fois la même sur une classe. Chacun ne voit que ce qui lui revient ; les bénédictions confiées à l'autre disparaissent de votre fenêtre. Les préférences de chacun sont respectées, et le paladin qui connaît **le moins** de bénédictions choisit en premier (un paladin bas niveau qui n'a que Puissance la garde là où elle sert). Un message « Bénédictions réparties avec Untel » s'affiche dans le chat, et la page Bénédictions montre la répartition.
 
 ### Page Bénédictions (options)
 
@@ -190,6 +191,7 @@ Un paladin ne peut garder qu'**une seule de ses bénédictions** sur un même jo
 | Afficher aussi les autres bénédictions | Les options grises. Décoché : seule la bénédiction qui compte s'affiche |
 | Masquer les bénédictions déjà données par un autre paladin | Décoché : elles s'affichent, comme actives, en option |
 | Bénédiction préférée par classe | Un bouton par classe : clic gauche = suivante, clic droit = précédente. **Auto** = Puissance pour les guerriers et les voleurs, Sagesse pour les classes à mana (Rois si vous ne connaissez pas la bonne). **Aucune** = aucune bénédiction ne compte pour cette classe : elles restent en options grises et n'ouvrent jamais la fenêtre (pratique à bas niveau, quand vous n'avez que Puissance). Une bénédiction que vous leur donnez compte quand même |
+| Répartir les bénédictions avec les autres paladins | La coordination ci-dessus (cochée par défaut). En dessous : qui donne quoi, par classe |
 
 Exemple avec Puissance, Sagesse et Rois connus, réglages par défaut :
 

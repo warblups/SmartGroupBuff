@@ -268,6 +268,21 @@ function BS.BuffRoles(m)
             end
             f = kept
         end
+        -- Coordination: blessings assigned to another paladin for this
+        -- class are theirs to give (unless ours is already on the member).
+        local Coord = bless and ns.Coord
+        local coord = Coord and Coord.Active()
+        if coord then
+            local kept = {}
+            for _, b in ipairs(f) do
+                if Coord.Other(m.classFile, b.key) and not (u and u.mine[b.key]) then
+                    drop[b] = true
+                else
+                    kept[#kept + 1] = b
+                end
+            end
+            f = kept
+        end
         local main
         if u then
             for _, b in ipairs(f) do
@@ -279,7 +294,17 @@ function BS.BuffRoles(m)
             for _, b in ipairs(f) do
                 if not u or u.secret or not u.auras[b.key] then free[#free + 1] = b end
             end
-            if bless then main = Config.PreferredBlessing(m.classFile, free) else main = free[1] end
+            if coord then
+                -- Our assigned blessing; if someone else already put it
+                -- on, our usual preference among what is left.
+                local want = Coord.Mine(m.classFile)
+                for _, b in ipairs(free) do if b.key == want then main = b end end
+                if not main and want then main = Config.PreferredBlessing(m.classFile, free) end
+            elseif bless then
+                main = Config.PreferredBlessing(m.classFile, free)
+            else
+                main = free[1]
+            end
         end
         for _, b in ipairs(f) do
             roles[b] = (b == main) and "main" or "alt"

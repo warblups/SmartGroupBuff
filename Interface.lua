@@ -191,6 +191,9 @@ function ShowTooltip(btn)
             GameTooltip:AddLine(L["Option, not counted (another choice has priority for this player)"], 0.7, 0.7, 1, true)
         end
     end
+    if roles[b] == "main" and b.exclusive == "BLESSING" and ns.Coord and ns.Coord.Active() then
+        GameTooltip:AddLine(L["Coordination: this blessing is yours for this class"], 0.96, 0.55, 0.73, true)
+    end
     local ms = BS.MemberStatus(m)
     if MEMBER_TEXT[ms] and not (b.rez and ms == "dead") then GameTooltip:AddLine(MEMBER_TEXT[ms], 0.6, 0.6, 0.6) end
     if not BS.InRange(m) then GameTooltip:AddLine(L["Out of range"], 1, 0.3, 0.3) end

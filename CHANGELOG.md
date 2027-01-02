@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (2027-01-02)
+
+- **Blessing coordination between paladins**: paladins of the group who use SmartGroupBuff talk to each other (hidden addon messages) and split the blessings per class, so that the same blessing is never given twice to a class. Each paladin only sees the blessings left to them; preferences per class are respected, and the paladin who knows the fewest blessings chooses first. Chat message when coordination starts; the Blessings page shows who gives what. Option "Share the blessings with the other paladins" (on by default).
+
 ## 0.9.0 (2027-01-01)
 
 - **Profiles**: share the settings between your characters (account-wide). New **Profiles** page in the options: choose the profile in use, create one from the current settings, copy a profile into the character's own settings, delete a profile. Window position, minimap button and debug log stay per character. Command `/sgb profile [name | -]`.

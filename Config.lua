@@ -53,6 +53,7 @@ local DEFAULTS = {
     showOthers = true,   -- other classes' raid buffs, read only
     blessingAlts = true, -- also show the other blessings (click = give that one instead)
     blessingHideTaken = true, -- hide a blessing the member already has from another paladin
+    blessingCoord = true, -- share blessings with the other paladins using the addon
     blessingFor = {},    -- preferred blessing per class: { CLASS = buff key or "NONE" }, nil = automatic
     minimapButton = true, -- show the minimap button
     minimapAngle = 220,   -- its position around the minimap, in degrees
@@ -673,6 +674,7 @@ function Options.Refresh()
         w.delete.armed = nil
         w.delete:SetText(L["Delete the profile"])
     end
+    if widgets.coordText and ns.Coord then widgets.coordText:SetText(ns.Coord.StatusText()) end
     if widgets.blessings then
         local choices = Config.BlessingChoices()
         for _, b in ipairs(widgets.blessings) do
@@ -795,6 +797,11 @@ local PAGES = {
         } },
         { L["Preferred blessing per class"], L["left-click: next, right-click: previous"], {
             { "blessings" },
+        } },
+        { L["Coordination"], L["between paladins using SmartGroupBuff"], {
+            { "check", "blessingCoord", L["Share the blessings with the other paladins"],
+                L["Paladins of the group who use SmartGroupBuff split the blessings between them: never twice the same one on a class. Each one only sees the blessings left to them. The preferences above are taken into account; the paladin who knows the fewest blessings chooses first."] },
+            { "coord" },
         } },
     } },
     { id = "profiles", label = L["Profiles"], intro = L["Share the settings between your characters."], sections = {
@@ -971,6 +978,14 @@ local function BuildPage(pg, sections)
                 end)
                 Tooltip(w.delete, L["Deletes the profile for every character; those using it go back to their own settings."])
                 y = y - 30
+            elseif kind == "coord" then
+                local fs = Font(pg, "GameFontHighlightSmall")
+                fs:SetPoint("TOPLEFT", 12, y - 4)
+                fs:SetPoint("RIGHT", pg, "RIGHT", -16, 0)
+                fs:SetJustifyH("LEFT")
+                fs:SetSpacing(3)
+                widgets.coordText = fs
+                y = y - 70
             elseif kind == "key" then
                 local fs = Font(pg, "GameFontHighlight", 12)
                 fs:SetPoint("TOPLEFT", 12, y - 4)
